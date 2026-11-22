@@ -171,6 +171,8 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
       if (submittedRef.current) return;
       setSubmitting(true);
       setConfirm(false);
+      // make sure the time spent on every visited question reaches the server
+      Object.entries(times.current).forEach(([id, t]) => t > 0 && dirty.current.add(id));
       await flush();
       for (let i = 0; i < 6; i++) {
         try {
