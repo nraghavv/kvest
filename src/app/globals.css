@@ -1,0 +1,132 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f7f6fb;
+  --surface: #ffffff;
+  --surface-2: #f1eff7;
+  --surface-3: #e9e6f2;
+  --line: #e4e1ee;
+  --line-strong: #d3cee2;
+  --fg: #17151f;
+  --muted: #696480;
+  --subtle: #8f8aa3;
+  --primary: #7c3aed;
+  --primary-hover: #6d28d9;
+  --primary-fg: #ffffff;
+  --primary-soft: #efe9fe;
+  --accent: #a78bfa;
+  --blue: #2563eb;
+  --blue-soft: #e6eefe;
+  --success: #15803d;
+  --success-soft: #e3f5e9;
+  --danger: #c2410c;
+  --danger-soft: #fdece4;
+  --warning: #a16207;
+  --warning-soft: #fbf1d9;
+  --ring: #8b5cf6;
+  --grid: rgba(124, 58, 237, 0.06);
+}
+
+.dark {
+  --bg: #0d0c11;
+  --surface: #14121b;
+  --surface-2: #1b1824;
+  --surface-3: #24202f;
+  --line: #27232f;
+  --line-strong: #363042;
+  --fg: #ecebf3;
+  --muted: #a19bb4;
+  --subtle: #757089;
+  --primary: #8b5cf6;
+  --primary-hover: #9f7aff;
+  --primary-fg: #ffffff;
+  --primary-soft: #231a3a;
+  --accent: #c4b5fd;
+  --blue: #7aa7ff;
+  --blue-soft: #16203a;
+  --success: #4ade80;
+  --success-soft: #11251a;
+  --danger: #fb8a5c;
+  --danger-soft: #2c1610;
+  --warning: #facc15;
+  --warning-soft: #2a2410;
+  --ring: #a78bfa;
+  --grid: rgba(167, 139, 250, 0.05);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-blue: var(--blue);
+  --color-blue-soft: var(--blue-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fade: fade 0.25s ease both;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@layer base {
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: color-mix(in srgb, var(--primary) 30%, transparent); }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
+  * { border-color: var(--line); }
+}
+
+@layer utilities {
+  .bg-grid {
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .text-balance { text-wrap: balance; }
+  .scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+/* Rendered question content */
+.qtext { line-height: 1.7; overflow-wrap: anywhere; }
+.qtext .katex { font-size: 1.06em; }
+.qtext .katex-display { margin: 0.6em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
