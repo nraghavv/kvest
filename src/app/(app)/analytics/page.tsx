@@ -1,46 +1,34 @@
-import type { Metadata } from "next";
+"use client";
+
 import { AlertTriangle, BarChart3, CheckCircle2, Clock3, Flame, MinusCircle, Target, TrendingUp, XCircle } from "lucide-react";
-import { createPracticeSessionAction } from "@/actions/practice";
-import { ActionForm } from "@/components/action-form";
 import { AccuracyBarChart, AccuracyTrendChart, ActivityChart, ScoreProgressChart } from "@/components/charts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, EmptyState, PageHeader, Progress, StatCard } from "@/components/ui/misc";
-import { LinkButton } from "@/components/ui/button";
-import { requireStudent } from "@/lib/auth";
+import { Button, LinkButton } from "@/components/ui/button";
+import { ErrorBox, PageSkeleton } from "@/components/ui/state";
+import { api } from "@/lib/api";
 import {
-  activitySeries,
-  byChapter,
-  byDifficulty,
-  bySubject,
-  chapterImprovement,
-  currentStreak,
-  detectWeaknesses,
-  formatDuration,
-  longestStreak,
-  summarise,
-  weeklyTrend,
+  activitySeries, byChapter, byDifficulty, bySubject, chapterImprovement, currentStreak, detectWeaknesses,
+  formatDuration, longestStreak, summarise, weeklyTrend,
 } from "@/lib/analytics";
+import { useAuth } from "@/lib/auth-context";
 import { mistakeLabel } from "@/lib/exams";
-import { createClient } from "@/lib/supabase/server";
-import { loadDailyActivity, loadFirsts, loadRecent, loadRepeatedMistakes, loadStats, loadSubmittedMocks } from "@/lib/student-data";
+import { getOverview } from "@/lib/overview";
+import { useStart } from "@/lib/start";
+import { useAsync } from "@/lib/use-async";
 import { formatDate } from "@/lib/utils";
+import type { ExamCode } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Analytics" };
+export default function AnalyticsPage() {
+  const { profile } = useAuth();
+  const { data: o, error, loading, reload } = useAsync(() => getOverview(), []);
+  const { pending, error: startError, start } = useStart();
+  if (loading && !o) return <PageSkeleton />;
+  if (error || !o || !profile) return <ErrorBox message={error ?? "Could not load analytics."} retry={reload} />;
+  const exam = profile.target_exam as ExamCode;
+  const rows = o.stats;
 
-export default async function AnalyticsPage() {
-  const { user, profile } = await requireStudent();
-  const supabase = await createClient();
-  const [rows, daily, mocks, { data: mistakes }, firsts, recent, repeated] = await Promise.all([
-    loadStats(supabase, user.id),
-    loadDailyActivity(supabase, user.id, 120),
-    loadSubmittedMocks(supabase, user.id, 30),
-    supabase.from("mistake_book").select("category, retry_correct, revised").eq("user_id", user.id).limit(5000),
-    loadFirsts(supabase, user.id),
-    loadRecent(supabase, user.id, 250),
-    loadRepeatedMistakes(supabase, user.id),
-  ]);
-
-  if (!rows.some((r) => r.attempted || r.unattempted) && !mocks.length) {
+  if (!rows.some((r) => r.attempted || r.unattempted) && !o.mocks.length) {
     return (
       <>
         <PageHeader eyebrow="Analytics" title="Your performance" />
@@ -48,7 +36,7 @@ export default async function AnalyticsPage() {
           icon={<BarChart3 className="h-5 w-5" />}
           title="No data to analyse yet"
           description="Every chart here is built from your own attempts. Solve a few questions or finish a mock and come back."
-          action={<><LinkButton href="/practice">Start practising</LinkButton><LinkButton href="/mocks" variant="secondary">Take a mock</LinkButton></>}
+          action={<><LinkButton href="/practice/">Start practising</LinkButton><LinkButton href="/mocks/" variant="secondary">Take a mock</LinkButton></>}
         />
       </>
     );
@@ -58,35 +46,22 @@ export default async function AnalyticsPage() {
   const subjects = bySubject(rows);
   const chapters = byChapter(rows);
   const difficulty = byDifficulty(rows);
-  const trend = weeklyTrend(daily);
-  const activity = activitySeries(daily, 14);
-  const activeDays = daily.filter((d) => d.attempted > 0).map((d) => d.day);
-  const weak = detectWeaknesses(rows, repeated, recent);
-  const improvement = chapterImprovement(rows, firsts, recent);
-  const mockSeries = [...mocks]
-    .reverse()
-    .map((m) => ({ label: formatDate(m.submitted_at, { day: "numeric", month: "short" }), percent: m.max_score ? Math.round((Number(m.score) / Number(m.max_score)) * 1000) / 10 : 0, title: m.mock_tests?.title }));
-  const last30 = activitySeries(daily, 30);
-  const activeIn30 = last30.filter((d) => d.attempted > 0).length;
+  const trend = weeklyTrend(o.daily);
+  const activity = activitySeries(o.daily, 14);
+  const activeDays = o.daily.filter((d) => d.attempted > 0).map((d) => d.day);
+  const weak = detectWeaknesses(rows, o.repeated, o.trends);
+  const improvement = chapterImprovement(rows, o.trends);
+  const mockSeries = [...o.mocks].reverse().map((m) => ({ label: formatDate(m.submitted_at, { day: "numeric", month: "short" }), percent: m.max ? Math.round((m.score / m.max) * 1000) / 10 : 0 }));
+  const activeIn30 = activitySeries(o.daily, 30).filter((d) => d.attempted > 0).length;
+  const mistakeTotal = Object.values(o.mistakes).reduce((a, b) => a + b, 0);
 
-  const mistakeCounts = new Map<string, number>();
-  for (const m of mistakes ?? []) mistakeCounts.set(m.category ?? "unclassified", (mistakeCounts.get(m.category ?? "unclassified") ?? 0) + 1);
-  const fixed = (mistakes ?? []).filter((m) => m.retry_correct).length;
-
-  // First vs latest mock of the same exam & kind
   const comparable = (() => {
-    const groups = new Map<string, typeof mocks>();
-    for (const m of mocks) {
-      const k = `${m.mock_tests?.exam}-${m.mock_tests?.kind}`;
-      groups.set(k, [...(groups.get(k) ?? []), m]);
-    }
+    const groups = new Map<string, typeof o.mocks>();
+    for (const m of o.mocks) groups.set(`${m.exam}-${m.kind}`, [...(groups.get(`${m.exam}-${m.kind}`) ?? []), m]);
     for (const list of groups.values()) {
       if (list.length >= 2) {
-        const latest = list[0];
-        const first = list[list.length - 1];
-        const fa = first.correct! + first.incorrect! ? Math.round((first.correct! / (first.correct! + first.incorrect!)) * 100) : 0;
-        const la = latest.correct! + latest.incorrect! ? Math.round((latest.correct! / (latest.correct! + latest.incorrect!)) * 100) : 0;
-        return { kind: latest.mock_tests?.kind, first: fa, latest: la, n: list.length };
+        const acc = (m: (typeof list)[number]) => (m.correct + m.incorrect ? Math.round((m.correct / (m.correct + m.incorrect)) * 100) : 0);
+        return { kind: list[0].kind, first: acc(list[list.length - 1]), latest: acc(list[0]), n: list.length };
       }
     }
     return null;
@@ -94,7 +69,8 @@ export default async function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Analytics" title="Your performance" description="Private to you. Every value is calculated from your own attempt records — practice, revision and mocks." />
+      <PageHeader eyebrow="Analytics" title="Your performance" description="Private to you. Every value is calculated from your own answers — practice, revision and mocks." />
+      {startError ? <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{startError}</p> : null}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Attempted" value={s.attempted} icon={<Target className="h-4 w-4" />} />
@@ -122,9 +98,7 @@ export default async function AnalyticsPage() {
           <CardHeader><div><CardTitle>Difficulty distribution</CardTitle><CardDescription>Accuracy by difficulty</CardDescription></div></CardHeader>
           <CardContent>
             {difficulty.length ? <AccuracyBarChart data={difficulty} /> : <p className="text-sm text-muted">No data.</p>}
-            <div className="mt-2 flex justify-center gap-4 text-xs text-muted">
-              {difficulty.map((d) => <span key={d.key}>{d.label}: {d.attempted} attempted</span>)}
-            </div>
+            <div className="mt-2 flex justify-center gap-4 text-xs text-muted">{difficulty.map((d) => <span key={d.key}>{d.label}: {d.attempted} attempted</span>)}</div>
           </CardContent>
         </Card>
       </div>
@@ -132,7 +106,7 @@ export default async function AnalyticsPage() {
       <Card>
         <CardHeader>
           <div><CardTitle>Practice consistency</CardTitle><CardDescription>Questions per day, last 14 days</CardDescription></div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Badge tone="warning"><Flame className="h-3 w-3" /> {currentStreak(activeDays)}-day streak</Badge>
             <Badge>Best {longestStreak(activeDays)} days (4 months)</Badge>
             <Badge>{activeIn30}/30 active days</Badge>
@@ -155,14 +129,15 @@ export default async function AnalyticsPage() {
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">{w.reasons.map((r) => <Badge key={r} tone="warning">{r}</Badge>)}</div>
                 <p className="mt-3 text-sm text-muted">{w.suggestion}</p>
-                <ActionForm action={createPracticeSessionAction} submitLabel="Start this session" size="sm" variant="soft" pendingLabel="Preparing…" className="mt-3">
-                  <input type="hidden" name="exam" value={profile.target_exam!} />
-                  <input type="hidden" name="chapterId" value={w.chapterId} />
-                  <input type="hidden" name="difficulty" value={w.accuracy < 40 ? "easy" : "all"} />
-                  <input type="hidden" name="count" value={w.accuracy < 40 ? "15" : "10"} />
-                  <input type="hidden" name="mode" value={w.reasons.some((r) => r.startsWith("Slow")) ? "test" : "practice"} />
-                  <input type="hidden" name="title" value={`Focus: ${w.chapter}`} />
-                </ActionForm>
+                <Button
+                  size="sm" variant="soft" className="mt-3" disabled={pending !== null}
+                  onClick={() => start(w.chapterId, async () => `/practice/session/?id=${await api.createPracticeSession({
+                    exam, chapter: w.chapterId, difficulty: w.accuracy < 40 ? "easy" : null, count: w.accuracy < 40 ? 15 : 10,
+                    mode: w.reasons.some((r) => r.startsWith("Slow")) ? "test" : "practice", title: `Focus: ${w.chapter}`,
+                  })}`)}
+                >
+                  {pending === w.chapterId ? "Preparing…" : "Start this session"}
+                </Button>
               </div>
             )) : <p className="text-sm text-muted">No weak chapters detected. Chapters need at least 3 attempts to be assessed.</p>}
           </CardContent>
@@ -175,15 +150,14 @@ export default async function AnalyticsPage() {
               {comparable ? (
                 <div className="rounded-xl bg-surface-2 p-3 text-sm">
                   <p className="text-xs text-muted">Mocks ({comparable.kind}, {comparable.n} taken)</p>
-                  <p className="mt-1">First attempt accuracy <b>{comparable.first}%</b> → latest <b>{comparable.latest}%</b> <span className={comparable.latest >= comparable.first ? "text-success" : "text-danger"}>({comparable.latest - comparable.first >= 0 ? "+" : ""}{comparable.latest - comparable.first} pts)</span></p>
+                  <p className="mt-1">First attempt accuracy <b>{comparable.first}%</b> → latest <b>{comparable.latest}%</b>{" "}
+                    <span className={comparable.latest >= comparable.first ? "text-success" : "text-danger"}>({comparable.latest - comparable.first >= 0 ? "+" : ""}{comparable.latest - comparable.first} pts)</span></p>
                 </div>
               ) : null}
               {improvement.length ? improvement.slice(0, 5).map((c) => (
                 <div key={c.chapter} className="flex items-center justify-between gap-2 text-sm">
                   <span className="truncate">{c.chapter}</span>
-                  <span className="shrink-0 font-mono text-xs tabular">
-                    {c.first}% → {c.latest}% <span className={c.change >= 0 ? "text-success" : "text-danger"}>{c.change >= 0 ? "+" : ""}{c.change}</span>
-                  </span>
+                  <span className="shrink-0 font-mono text-xs tabular">{c.first}% → {c.latest}% <span className={c.change >= 0 ? "text-success" : "text-danger"}>{c.change >= 0 ? "+" : ""}{c.change}</span></span>
                 </div>
               )) : <p className="text-sm text-muted">Needs at least 10 answers in a chapter to compare fairly.</p>}
             </CardContent>
@@ -191,17 +165,17 @@ export default async function AnalyticsPage() {
           <Card>
             <CardHeader><div><CardTitle>Why mistakes happen</CardTitle><CardDescription>From your own classifications</CardDescription></div></CardHeader>
             <CardContent>
-              {mistakes?.length ? (
+              {mistakeTotal ? (
                 <>
                   <ul className="space-y-2">
-                    {[...mistakeCounts].sort((a, b) => b[1] - a[1]).map(([k, v]) => (
+                    {Object.entries(o.mistakes).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
                       <li key={k}>
                         <div className="flex justify-between text-sm"><span>{mistakeLabel(k === "unclassified" ? null : k)}</span><span className="font-mono text-xs">{v}</span></div>
-                        <Progress className="mt-1" value={(v / mistakes.length) * 100} />
+                        <Progress className="mt-1" value={(v / mistakeTotal) * 100} />
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-3 text-xs text-muted">{fixed} of {mistakes.length} mistakes answered correctly on retry.</p>
+                  <p className="mt-3 text-xs text-muted">{o.mistakesFixed} of {mistakeTotal} mistakes answered correctly on retry.</p>
                 </>
               ) : <p className="text-sm text-muted">No mistakes recorded yet.</p>}
             </CardContent>

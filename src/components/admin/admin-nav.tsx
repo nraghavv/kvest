@@ -7,7 +7,7 @@ const items = [
   ["/admin/questions", "Questions"],
   ["/admin/syllabus", "Syllabus"],
   ["/admin/import", "CSV import"],
-  ["/admin/mocks", "Mocks & templates"],
+  ["/admin/mocks", "Mocks & publishing"],
 ];
 
 export function AdminNav() {

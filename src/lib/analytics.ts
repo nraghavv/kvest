@@ -14,12 +14,19 @@ export interface StatRow {
   time_sum: number;
 }
 
-/** A recent answered attempt (newest window only). */
-export interface RecentRow {
-  question_id: string;
+/** Per-chapter trend: first five answers and a rolling window of the last five (bitmask). */
+export interface TrendRow {
   chapter_id: string;
-  is_correct: boolean | null;
-  created_at: string;
+  first_n: number;
+  first_correct: number;
+  recent_bits: number; // bit i set = i-th most recent answer correct
+  recent_n: number;
+}
+
+export function popcount(n: number): number {
+  let c = 0;
+  for (let x = n; x; x &= x - 1) c++;
+  return c;
 }
 
 export interface Bucket {
@@ -190,7 +197,7 @@ export interface Weakness {
 export function detectWeaknesses(
   stats: StatRow[],
   repeatedByChapter: Map<string, number> = new Map(),
-  recent: RecentRow[] = [],
+  trends: TrendRow[] = [],
   minAttempts = 3
 ): Weakness[] {
   const overall = summarise(stats);
@@ -203,13 +210,7 @@ export function detectWeaknesses(
     g.t += r.time_sum;
     chapters.set(r.chapter_id, g);
   }
-  const recentByChapter = new Map<string, RecentRow[]>();
-  for (const r of recent) {
-    if (r.is_correct === null) continue;
-    const list = recentByChapter.get(r.chapter_id) ?? [];
-    list.push(r);
-    recentByChapter.set(r.chapter_id, list);
-  }
+  const trendOf = new Map(trends.map((t) => [t.chapter_id, t]));
 
   const out: Weakness[] = [];
   for (const [chapterId, g] of chapters) {
@@ -217,8 +218,9 @@ export function detectWeaknesses(
     const accuracy = pct(g.c, g.a);
     const avgTime = Math.round(g.t / g.a);
     const repeatedWrong = repeatedByChapter.get(chapterId) ?? 0;
-    const last5 = (recentByChapter.get(chapterId) ?? []).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
-    const recentWrong = last5.filter((r) => !r.is_correct).length;
+    const tr = trendOf.get(chapterId);
+    const recentN = tr?.recent_n ?? 0;
+    const recentWrong = recentN - popcount((tr?.recent_bits ?? 0) & ((1 << recentN) - 1));
 
     const reasons: string[] = [];
     let severity = 0;
@@ -235,7 +237,7 @@ export function detectWeaknesses(
       severity += 1;
     }
     if (recentWrong >= 3) {
-      reasons.push(`${recentWrong} of your last ${last5.length} attempts were wrong`);
+      reasons.push(`${recentWrong} of your last ${recentN} attempts were wrong`);
       severity += 1;
     }
     if (!reasons.length) continue;
@@ -272,15 +274,10 @@ export function suggestionFor(chapter: string, accuracy: number, avgTime: number
 }
 
 /**
- * Improvement on comparable work: a chapter's first 5 answers (stored once in
- * user_chapter_first) vs its 5 most recent answers. Needs 10+ answers in the chapter.
+ * Improvement on comparable work: a chapter's first 5 answers vs its 5 most recent
+ * answers. Only shown once a chapter has 10+ answers, so the windows don't overlap.
  */
-export function chapterImprovement(
-  stats: StatRow[],
-  firsts: { chapter_id: string; n: number; correct: number }[],
-  recent: RecentRow[],
-  window = 5
-) {
+export function chapterImprovement(stats: StatRow[], trends: TrendRow[], window = 5) {
   const totals = new Map<string, { chapter: string; subject: string; a: number }>();
   for (const r of stats) {
     const t = totals.get(r.chapter_id) ?? { chapter: r.chapter, subject: r.subject, a: 0 };
@@ -288,16 +285,11 @@ export function chapterImprovement(
     totals.set(r.chapter_id, t);
   }
   const out: { chapter: string; subject: string; first: number; latest: number; change: number; attempts: number }[] = [];
-  for (const f of firsts) {
+  for (const f of trends) {
     const t = totals.get(f.chapter_id);
-    if (!t || t.a < window * 2 || f.n < window) continue;
-    const latest = recent
-      .filter((r) => r.chapter_id === f.chapter_id && r.is_correct !== null)
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))
-      .slice(0, window);
-    if (latest.length < window) continue;
-    const first = pct(f.correct, f.n);
-    const last = pct(latest.filter((r) => r.is_correct).length, latest.length);
+    if (!t || t.a < window * 2 || f.first_n < window || f.recent_n < window) continue;
+    const first = pct(f.first_correct, f.first_n);
+    const last = pct(popcount(f.recent_bits & ((1 << window) - 1)), window);
     out.push({ chapter: t.chapter, subject: t.subject, first, latest: last, change: Math.round((last - first) * 10) / 10, attempts: t.a });
   }
   return out.sort((a, b) => b.change - a.change);

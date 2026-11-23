@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -19,7 +18,11 @@ import { AnswerInput } from "./answer-input";
 import { Html } from "@/components/html";
 import { Button } from "@/components/ui/button";
 import { Badge, difficultyTone } from "@/components/ui/misc";
-import { submitAnswerAction, submitTestSessionAction, toggleBookmarkAction } from "@/actions/practice";
+import { api, formatKey } from "@/lib/api";
+import { setBookmark } from "@/lib/bookmarks";
+import { invalidateOverview } from "@/lib/overview";
+import { renderMath } from "@/lib/render-math";
+import { useAuth } from "@/lib/auth-context";
 import { qtypeLabel } from "@/lib/exams";
 import { cn } from "@/lib/utils";
 import type { RenderedQuestion, StudentResponse } from "@/lib/types";
@@ -30,7 +33,6 @@ export interface SolverResult {
   marks: number;
   correctOptions: string[];
   correctText: string;
-  solutionHtml: string;
 }
 
 export interface SolverProps {
@@ -42,6 +44,7 @@ export interface SolverProps {
   completed?: boolean;
   bookmarked: string[];
   backHref: string;
+  onFinished?: () => void;
 }
 
 function fmtClock(sec: number) {
@@ -50,8 +53,10 @@ function fmtClock(sec: number) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-export function Solver({ sessionId, mode, title, questions, initial, completed = false, bookmarked, backHref }: SolverProps) {
-  const router = useRouter();
+export function Solver({ sessionId, mode, title, questions, initial, completed = false, bookmarked, backHref, onFinished }: SolverProps) {
+  const { session } = useAuth();
+  const [solutions, setSolutions] = useState<Record<string, string>>({});
+  const [loadingSol, setLoadingSol] = useState(false);
   const storageKey = sessionId ? `kvest-test-${sessionId}` : null;
   const [idx, setIdx] = useState(0);
   const [responses, setResponses] = useState<Record<string, StudentResponse>>(() =>
@@ -143,17 +148,16 @@ export function Solver({ sessionId, mode, title, questions, initial, completed =
     }
     setError(null);
     startTransition(async () => {
-      const res = await submitAnswerAction({
-        questionId: q.id,
-        sessionId,
-        response,
-        timeSpent: Math.min(36000, times.current[q.id] ?? 0),
-      });
-      if (!res.ok) {
-        setError(res.error);
-        return;
+      try {
+        const g = await api.submitAnswer(q.id, sessionId, response, Math.min(36000, times.current[q.id] ?? 0));
+        invalidateOverview();
+        setResults((r) => ({
+          ...r,
+          [q.id]: { isCorrect: g.c, partial: g.p, marks: Number(g.m), correctOptions: g.k ?? [], correctText: formatKey(q.qtype, g) },
+        }));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
       }
-      setResults((r) => ({ ...r, [q.id]: res }));
     });
   }
 
@@ -172,20 +176,21 @@ export function Solver({ sessionId, mode, title, questions, initial, completed =
     if (!sessionId) return;
     setConfirmFinish(false);
     startTransition(async () => {
-      const res = await submitTestSessionAction({
-        sessionId,
-        answers: questions
-          .filter((x) => hasAnswer(responses[x.id]))
-          .map((x) => ({ questionId: x.id, response: responses[x.id], timeSpent: Math.min(36000, times.current[x.id] ?? 0) })),
-      });
-      if (!res.ok) {
-        setError(res.error ?? "Could not submit. Check your connection and try again.");
-        return;
-      }
       try {
-        if (storageKey) localStorage.removeItem(storageKey);
-      } catch {}
-      router.refresh();
+        await api.submitTestSession(
+          sessionId,
+          questions
+            .filter((x) => hasAnswer(responses[x.id]))
+            .map((x) => ({ q: x.id, r: responses[x.id], t: Math.round(Math.min(36000, times.current[x.id] ?? 0)) }))
+        );
+        invalidateOverview();
+        try {
+          if (storageKey) localStorage.removeItem(storageKey);
+        } catch {}
+        onFinished?.();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not submit. Check your connection and try again.");
+      }
     });
   }
 
@@ -197,15 +202,16 @@ export function Solver({ sessionId, mode, title, questions, initial, completed =
       else n.add(id);
       return n;
     });
-    startTransition(async () => {
-      const r = await toggleBookmarkAction(id);
+    const on = !marks.has(id);
+    if (!session) return;
+    setBookmark(id, on, session.user.id).catch(() =>
       setMarks((s) => {
         const n = new Set(s);
-        if (r.bookmarked) n.add(id);
-        else n.delete(id);
+        if (on) n.delete(id);
+        else n.add(id);
         return n;
-      });
-    });
+      })
+    );
   }
 
   return (
@@ -337,12 +343,31 @@ export function Solver({ sessionId, mode, title, questions, initial, completed =
                   <span className="font-mono font-medium">{result.correctText}</span>
                 </p>
               ) : null}
-              {result.solutionHtml ? (
+              {solutions[q.id] !== undefined ? (
                 <div className="rounded-xl border border-line bg-surface-2 p-4">
                   <p className="mb-2 font-mono text-[11px] uppercase tracking-wider text-subtle">Solution</p>
-                  <Html html={result.solutionHtml} className="text-sm" />
+                  {solutions[q.id] ? <Html html={solutions[q.id]} className="text-sm" /> : <p className="text-sm text-muted">No written solution yet.</p>}
                 </div>
-              ) : null}
+              ) : (
+                <Button
+                  variant="soft"
+                  size="sm"
+                  disabled={loadingSol}
+                  onClick={async () => {
+                    setLoadingSol(true);
+                    try {
+                      const s = await api.solution(q.id);
+                      setSolutions((m) => ({ ...m, [q.id]: renderMath(s.sol ?? "") }));
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : String(e));
+                    } finally {
+                      setLoadingSol(false);
+                    }
+                  }}
+                >
+                  <Eye className="h-4 w-4" /> {loadingSol ? "Loading…" : "Show solution"}
+                </Button>
+              )}
             </div>
           ) : null}
 

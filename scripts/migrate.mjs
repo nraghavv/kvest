@@ -86,6 +86,12 @@ async function main() {
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean);
     if (admins.length) {
+      // new sign-ups with these emails become admins automatically (see handle_new_user)
+      await client.query(
+        `insert into public.app_settings (key, value) values ('admin_emails', $1)
+         on conflict (key) do update set value = excluded.value`,
+        [admins.join(",")]
+      );
       const hasAuth = await client.query(
         "select 1 from information_schema.tables where table_schema='auth' and table_name='users'"
       );

@@ -7,7 +7,8 @@ import { AnswerInput } from "@/components/practice/answer-input";
 import { Html } from "@/components/html";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/misc";
-import { saveMockResponsesAction, submitMockAction } from "@/actions/mocks";
+import { api } from "@/lib/api";
+import { invalidateOverview } from "@/lib/overview";
 import { qtypeLabel } from "@/lib/exams";
 import { cn } from "@/lib/utils";
 import type { RenderedQuestion, StudentResponse } from "@/lib/types";
@@ -131,33 +132,30 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
     const ids = [...dirty.current];
     setSync("saving");
     try {
-      const res = await saveMockResponsesAction({
+      const serverNow = await api.saveMock(
         attemptId,
-        items: ids.map((id) => {
+        ids.map((id) => {
           const st = statesRef.current[id];
           return {
-            questionId: id,
-            response: responsesRef.current[id] ?? {},
-            state: st === "not_visited" ? "not_answered" : st,
-            timeSpent: Math.round(times.current[id] ?? 0),
+            q: id,
+            r: responsesRef.current[id] ?? {},
+            s: st === "not_visited" ? "not_answered" : st,
+            t: Math.round(times.current[id] ?? 0),
           };
-        }),
-      });
-      if (res.ok) {
-        ids.forEach((id) => dirty.current.delete(id));
-        offset.current = res.serverNow - Date.now();
-        setSync("saved");
-        backup();
-        return true;
-      }
-      if (res.closed) {
+        })
+      );
+      ids.forEach((id) => dirty.current.delete(id));
+      offset.current = Number(serverNow) - Date.now();
+      setSync("saved");
+      backup();
+      return true;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      if (/submitted|Time is up/i.test(msg)) {
         submittedRef.current = true;
-        router.replace(`/mocks/result/${attemptId}`);
+        router.replace(`/mocks/result/?id=${attemptId}`);
         return false;
       }
-      setSync("offline");
-      return false;
-    } catch {
       setSync("offline");
       backup();
       return false;
@@ -176,15 +174,14 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
       await flush();
       for (let i = 0; i < 6; i++) {
         try {
-          const res = await submitMockAction({ attemptId, auto });
-          if (res.ok) {
-            submittedRef.current = true;
-            try {
-              localStorage.removeItem(storageKey);
-            } catch {}
-            router.replace(`/mocks/result/${attemptId}`);
-            return;
-          }
+          await api.submitMock(attemptId, auto);
+          submittedRef.current = true;
+          invalidateOverview();
+          try {
+            localStorage.removeItem(storageKey);
+          } catch {}
+          router.replace(`/mocks/result/?id=${attemptId}`);
+          return;
         } catch {}
         setSync("offline");
         await new Promise((r) => setTimeout(r, 4000));

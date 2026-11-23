@@ -1,16 +1,12 @@
--- Kvest — core schema
--- Runs on Supabase Postgres. Idempotent where practical.
+-- Kvest — schema (free-tier edition)
+-- Content tables are normal relational tables. Student data is stored compactly
+-- (aggregates, bitsets and small JSON blobs) so a 500 MB database can hold tens of
+-- thousands of students. All scoring happens inside Postgres functions (0005).
 
 create extension if not exists pgcrypto;
 
 -- ---------------------------------------------------------------------------
--- Enums (as check constraints for easier evolution)
--- ---------------------------------------------------------------------------
--- exam codes: jee_main | jee_advanced | neet
--- exam family: jee | neet
-
--- ---------------------------------------------------------------------------
--- Profiles
+-- People
 -- ---------------------------------------------------------------------------
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -30,8 +26,14 @@ create table if not exists public.admin_roles (
   created_at timestamptz not null default now()
 );
 
+-- Private key/value settings (admin emails, deploy hook URL). Never readable by students.
+create table if not exists public.app_settings (
+  key text primary key,
+  value text not null
+);
+
 -- ---------------------------------------------------------------------------
--- Syllabus hierarchy (configurable in DB)
+-- Syllabus
 -- ---------------------------------------------------------------------------
 create table if not exists public.subjects (
   id uuid primary key default gen_random_uuid(),
@@ -68,19 +70,22 @@ create index if not exists topics_chapter_idx on public.topics(chapter_id);
 -- ---------------------------------------------------------------------------
 -- Questions
 -- ---------------------------------------------------------------------------
+create sequence if not exists public.question_seq;
+
 create table if not exists public.questions (
   id uuid primary key default gen_random_uuid(),
-  code text unique,                                   -- human-friendly id e.g. KQ-000123
+  seq int not null unique default nextval('public.question_seq'),   -- compact index used in per-student bitsets
+  code text unique,                                                 -- KQ-000123
   subject_id uuid not null references public.subjects(id) on delete restrict,
   chapter_id uuid not null references public.chapters(id) on delete restrict,
   topic_id uuid references public.topics(id) on delete set null,
-  exams text[] not null default '{}',                 -- applicable exams
+  exams text[] not null default '{}',
   difficulty text not null check (difficulty in ('easy','medium','hard')),
   qtype text not null check (qtype in ('single','multiple','numerical')),
-  statement text not null,                            -- markdown-ish text with $LaTeX$
+  statement text not null,
   image_url text,
   marks numeric(5,2) not null default 4,
-  negative_marks numeric(5,2) not null default 1,     -- stored as positive number
+  negative_marks numeric(5,2) not null default 1,
   source text,
   year int,
   tags text[] not null default '{}',
@@ -88,30 +93,22 @@ create table if not exists public.questions (
   is_sample boolean not null default false,
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  search tsvector generated always as (
-    to_tsvector('english', coalesce(statement,'') || ' ' || coalesce(source,''))
-  ) stored
+  updated_at timestamptz not null default now()
 );
-create sequence if not exists public.question_code_seq;
 create index if not exists questions_filter_idx on public.questions(status, subject_id, chapter_id, difficulty, qtype);
-create index if not exists questions_topic_idx on public.questions(topic_id);
 create index if not exists questions_exams_idx on public.questions using gin(exams);
-create index if not exists questions_tags_idx on public.questions using gin(tags);
-create index if not exists questions_search_idx on public.questions using gin(search);
 
 create table if not exists public.question_options (
   id uuid primary key default gen_random_uuid(),
   question_id uuid not null references public.questions(id) on delete cascade,
-  label text not null,                                 -- A, B, C, D
+  label text not null,
   body text not null,
   sort_order int not null default 0,
   unique (question_id, label)
 );
 create index if not exists question_options_q_idx on public.question_options(question_id);
 
--- Answer keys are NOT readable by students directly (no select policy).
--- Evaluation happens on the server.
+-- Answer keys and solutions: no student read access, ever. Served by functions only.
 create table if not exists public.question_answers (
   question_id uuid primary key references public.questions(id) on delete cascade,
   correct_options text[] not null default '{}',
@@ -119,7 +116,6 @@ create table if not exists public.question_answers (
   numeric_tolerance numeric not null default 0
 );
 
--- Solutions are revealed by the server only when the student is allowed to see them.
 create table if not exists public.question_solutions (
   question_id uuid primary key references public.questions(id) on delete cascade,
   body text not null default '',
@@ -127,7 +123,7 @@ create table if not exists public.question_solutions (
 );
 
 -- ---------------------------------------------------------------------------
--- Exam templates and mock tests
+-- Exam templates and mocks
 -- ---------------------------------------------------------------------------
 create table if not exists public.exam_templates (
   id uuid primary key default gen_random_uuid(),
@@ -135,9 +131,7 @@ create table if not exists public.exam_templates (
   slug text not null unique,
   name text not null,
   duration_minutes int not null check (duration_minutes between 1 and 600),
-  -- sections: [{ "subject": "physics", "single": 20, "multiple": 0, "numerical": 5 }]
   sections jsonb not null default '[]',
-  -- marking: { "single": {"correct":4,"wrong":-1}, "multiple": {...,"partial":1}, "numerical": {...} }
   marking jsonb not null,
   instructions text,
   is_active boolean not null default true,
@@ -153,13 +147,14 @@ create table if not exists public.mock_tests (
   duration_minutes int not null check (duration_minutes between 1 and 600),
   marking jsonb not null,
   description text,
-  owner_id uuid references auth.users(id) on delete cascade,   -- null = official
+  owner_id uuid references auth.users(id) on delete cascade,
   is_published boolean not null default false,
   daily_date date,
+  question_count int not null default 0,
   created_at timestamptz not null default now()
 );
 create index if not exists mock_tests_list_idx on public.mock_tests(is_published, exam, kind);
-create index if not exists mock_tests_owner_idx on public.mock_tests(owner_id);
+create index if not exists mock_tests_owner_idx on public.mock_tests(owner_id, created_at desc);
 create unique index if not exists mock_tests_daily_uq on public.mock_tests(exam, daily_date) where kind = 'daily';
 
 create table if not exists public.mock_test_questions (
@@ -170,81 +165,51 @@ create table if not exists public.mock_test_questions (
   primary key (mock_test_id, question_id)
 );
 create index if not exists mtq_order_idx on public.mock_test_questions(mock_test_id, position);
+create index if not exists mtq_question_idx on public.mock_test_questions(question_id);
 
 -- ---------------------------------------------------------------------------
--- Student activity (private)
+-- Student data (compact, private)
 -- ---------------------------------------------------------------------------
-create table if not exists public.practice_sessions (
-  id uuid primary key default gen_random_uuid(),
+-- Per chapter × difficulty totals: powers accuracy, subject/chapter/difficulty charts.
+create table if not exists public.user_chapter_stats (
   user_id uuid not null references auth.users(id) on delete cascade,
-  mode text not null check (mode in ('practice','test')),
-  kind text not null default 'custom' check (kind in ('custom','revision','bank')),
-  title text not null default 'Practice session',
-  config jsonb not null default '{}',
-  question_ids uuid[] not null,
-  created_at timestamptz not null default now(),
-  completed_at timestamptz,
-  score numeric,
-  max_score numeric
-);
-create index if not exists practice_sessions_user_idx on public.practice_sessions(user_id, created_at desc);
-
--- Every evaluated answer (practice, test-mode practice, revision, bank, mock) lands here.
-create table if not exists public.practice_attempts (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
-  question_id uuid not null references public.questions(id) on delete cascade,
-  session_id uuid references public.practice_sessions(id) on delete set null,
-  mock_attempt_id uuid,
-  source text not null check (source in ('practice','test','revision','bank','mock')),
-  response jsonb not null default '{}',
-  is_correct boolean,                 -- null = unattempted (mock only)
-  marks numeric not null default 0,
-  time_spent_sec int not null default 0 check (time_spent_sec >= 0),
-  attempt_no int not null default 1,
-  created_at timestamptz not null default now()
-);
-create index if not exists attempts_user_time_idx on public.practice_attempts(user_id, created_at desc);
-create index if not exists attempts_user_q_idx on public.practice_attempts(user_id, question_id);
-create index if not exists attempts_session_idx on public.practice_attempts(session_id);
-
-create table if not exists public.mock_attempts (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
-  mock_test_id uuid not null references public.mock_tests(id) on delete cascade,
-  status text not null default 'in_progress' check (status in ('in_progress','submitted')),
-  started_at timestamptz not null default now(),
-  deadline_at timestamptz not null,
-  submitted_at timestamptz,
-  auto_submitted boolean not null default false,
-  score numeric,
-  max_score numeric,
-  correct int,
-  incorrect int,
-  unattempted int,
-  time_spent_sec int,
-  summary jsonb
-);
-create index if not exists mock_attempts_user_idx on public.mock_attempts(user_id, started_at desc);
-create unique index if not exists mock_attempts_one_open on public.mock_attempts(user_id, mock_test_id) where status = 'in_progress';
-
-create table if not exists public.mock_responses (
-  attempt_id uuid not null references public.mock_attempts(id) on delete cascade,
-  question_id uuid not null references public.questions(id) on delete cascade,
-  response jsonb not null default '{}',
-  state text not null default 'not_visited' check (state in ('not_visited','not_answered','answered','marked','answered_marked')),
-  time_spent_sec int not null default 0 check (time_spent_sec >= 0),
-  is_correct boolean,
-  marks numeric,
-  updated_at timestamptz not null default now(),
-  primary key (attempt_id, question_id)
+  chapter_id uuid not null references public.chapters(id) on delete cascade,
+  difficulty text not null,
+  attempted int not null default 0,
+  correct int not null default 0,
+  unattempted int not null default 0,
+  time_sum int not null default 0,
+  primary key (user_id, chapter_id, difficulty)
 );
 
-create table if not exists public.bookmarks (
+-- Per chapter trend: first five answers + rolling last five (as bitmasks).
+create table if not exists public.user_chapter_trend (
   user_id uuid not null references auth.users(id) on delete cascade,
-  question_id uuid not null references public.questions(id) on delete cascade,
-  created_at timestamptz not null default now(),
-  primary key (user_id, question_id)
+  chapter_id uuid not null references public.chapters(id) on delete cascade,
+  first_n smallint not null default 0,
+  first_correct smallint not null default 0,
+  recent_bits smallint not null default 0,  -- bit i = i-th most recent answer correct
+  recent_n smallint not null default 0,     -- up to 5
+  primary key (user_id, chapter_id)
+);
+
+-- Per student: which questions were ever answered / last answered correctly (bitsets
+-- indexed by questions.seq) and a short ring of recent activity.
+create table if not exists public.user_progress (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  attempted bytea not null default ''::bytea,
+  last_correct bytea not null default ''::bytea,
+  recent jsonb not null default '[]',
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.daily_activity (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  day date not null,
+  attempted int not null default 0,
+  correct int not null default 0,
+  time_spent_sec int not null default 0,
+  primary key (user_id, day)
 );
 
 create table if not exists public.mistake_book (
@@ -262,121 +227,116 @@ create table if not exists public.mistake_book (
 );
 create index if not exists mistake_book_user_idx on public.mistake_book(user_id, last_wrong_at desc);
 
-create table if not exists public.daily_activity (
+create table if not exists public.bookmarks (
   user_id uuid not null references auth.users(id) on delete cascade,
-  day date not null,
-  attempted int not null default 0,
-  correct int not null default 0,
-  time_spent_sec int not null default 0,
-  primary key (user_id, day)
+  question_id uuid not null references public.questions(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, question_id)
 );
 
+-- Practice sessions keep their own results inline (no per-answer rows).
+create table if not exists public.practice_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  mode text not null check (mode in ('practice','test')),
+  kind text not null default 'custom' check (kind in ('custom','revision','bank')),
+  title text not null default 'Practice session',
+  question_ids uuid[] not null,
+  results jsonb not null default '{}',     -- { qid: { r: response, c: bool|null, m: marks, p: partial } }
+  created_at timestamptz not null default now(),
+  completed_at timestamptz,
+  score numeric,
+  max_score numeric
+);
+create index if not exists practice_sessions_user_idx on public.practice_sessions(user_id, created_at desc);
+
+create table if not exists public.mock_attempts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  mock_test_id uuid not null references public.mock_tests(id) on delete cascade,
+  status text not null default 'in_progress' check (status in ('in_progress','submitted')),
+  started_at timestamptz not null default now(),
+  deadline_at timestamptz not null,
+  submitted_at timestamptz,
+  auto_submitted boolean not null default false,
+  responses jsonb not null default '{}',   -- { qid: { r, s: state, t: seconds } }
+  results jsonb,                           -- { qid: { c: bool|null, m: marks } } after submit
+  score numeric,
+  max_score numeric,
+  correct int,
+  incorrect int,
+  unattempted int,
+  time_spent_sec int,
+  summary jsonb
+);
+create index if not exists mock_attempts_user_idx on public.mock_attempts(user_id, started_at desc);
+create unique index if not exists mock_attempts_one_open on public.mock_attempts(user_id, mock_test_id) where status = 'in_progress';
+
 -- ---------------------------------------------------------------------------
--- Functions & triggers
+-- Helpers & triggers
 -- ---------------------------------------------------------------------------
 create or replace function public.is_content_admin()
-returns boolean
-language sql stable security definer set search_path = public
-as $$
-  select exists (select 1 from public.admin_roles where user_id = auth.uid());
-$$;
+returns boolean language sql stable security definer set search_path = public
+as $$ select exists (select 1 from public.admin_roles where user_id = auth.uid()); $$;
 
 create or replace function public.touch_updated_at()
-returns trigger language plpgsql as $$
-begin new.updated_at = now(); return new; end; $$;
+returns trigger language plpgsql as $$ begin new.updated_at = now(); return new; end; $$;
 
 drop trigger if exists profiles_touch on public.profiles;
-create trigger profiles_touch before update on public.profiles
-  for each row execute function public.touch_updated_at();
+create trigger profiles_touch before update on public.profiles for each row execute function public.touch_updated_at();
 drop trigger if exists questions_touch on public.questions;
-create trigger questions_touch before update on public.questions
-  for each row execute function public.touch_updated_at();
+create trigger questions_touch before update on public.questions for each row execute function public.touch_updated_at();
 
 create or replace function public.assign_question_code()
 returns trigger language plpgsql as $$
 begin
-  if new.code is null then
-    new.code := 'KQ-' || lpad(nextval('public.question_code_seq')::text, 6, '0');
-  end if;
+  if new.code is null then new.code := 'KQ-' || lpad(new.seq::text, 6, '0'); end if;
   return new;
 end; $$;
 drop trigger if exists questions_code on public.questions;
-create trigger questions_code before insert on public.questions
-  for each row execute function public.assign_question_code();
+create trigger questions_code before insert on public.questions for each row execute function public.assign_question_code();
 
--- Create a profile row for every new auth user
+create or replace function public.mock_count_questions()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare m uuid := coalesce(new.mock_test_id, old.mock_test_id);
+begin
+  update public.mock_tests set question_count = (select count(*) from public.mock_test_questions where mock_test_id = m) where id = m;
+  return null;
+end; $$;
+drop trigger if exists mtq_count on public.mock_test_questions;
+create trigger mtq_count after insert or delete on public.mock_test_questions for each row execute function public.mock_count_questions();
+
+-- New auth user → profile (+ admin role if the email is listed in app_settings.admin_emails)
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public
 as $$
+declare admins text;
 begin
   insert into public.profiles (id, email, display_name)
   values (new.id, new.email, coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1)))
   on conflict (id) do nothing;
+  select value into admins from public.app_settings where key = 'admin_emails';
+  if admins is not null and lower(new.email) = any(string_to_array(replace(lower(admins), ' ', ''), ',')) then
+    insert into public.admin_roles (user_id, role) values (new.id, 'admin') on conflict do nothing;
+  end if;
   return new;
 end; $$;
 drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created after insert on auth.users
-  for each row execute function public.handle_new_user();
-
--- Keep mistake book + daily activity in sync with attempts
-create or replace function public.after_attempt_insert()
-returns trigger language plpgsql security definer set search_path = public
-as $$
-declare
-  ist_day date := (new.created_at at time zone 'Asia/Kolkata')::date;
-begin
-  if new.is_correct is not null then
-    insert into public.daily_activity (user_id, day, attempted, correct, time_spent_sec)
-    values (new.user_id, ist_day, 1, case when new.is_correct then 1 else 0 end, new.time_spent_sec)
-    on conflict (user_id, day) do update set
-      attempted = daily_activity.attempted + 1,
-      correct = daily_activity.correct + excluded.correct,
-      time_spent_sec = daily_activity.time_spent_sec + excluded.time_spent_sec;
-  end if;
-
-  if new.is_correct = false then
-    insert into public.mistake_book (user_id, question_id, first_wrong_at, last_wrong_at, wrong_count)
-    values (new.user_id, new.question_id, new.created_at, new.created_at, 1)
-    on conflict (user_id, question_id) do update set
-      last_wrong_at = excluded.last_wrong_at,
-      wrong_count = mistake_book.wrong_count + 1,
-      retry_correct = case when mistake_book.revised then false else mistake_book.retry_correct end;
-  elsif new.is_correct = true then
-    update public.mistake_book
-      set retry_correct = true
-      where user_id = new.user_id and question_id = new.question_id
-        and last_wrong_at < new.created_at;
-  end if;
-  return new;
-end; $$;
-drop trigger if exists attempts_after_insert on public.practice_attempts;
-create trigger attempts_after_insert after insert on public.practice_attempts
-  for each row execute function public.after_attempt_insert();
+create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
 
 -- ---------------------------------------------------------------------------
 -- Row Level Security
 -- ---------------------------------------------------------------------------
-alter table public.profiles enable row level security;
-alter table public.admin_roles enable row level security;
-alter table public.subjects enable row level security;
-alter table public.chapters enable row level security;
-alter table public.topics enable row level security;
-alter table public.questions enable row level security;
-alter table public.question_options enable row level security;
-alter table public.question_answers enable row level security;
-alter table public.question_solutions enable row level security;
-alter table public.exam_templates enable row level security;
-alter table public.mock_tests enable row level security;
-alter table public.mock_test_questions enable row level security;
-alter table public.practice_sessions enable row level security;
-alter table public.practice_attempts enable row level security;
-alter table public.mock_attempts enable row level security;
-alter table public.mock_responses enable row level security;
-alter table public.bookmarks enable row level security;
-alter table public.mistake_book enable row level security;
-alter table public.daily_activity enable row level security;
+do $$
+declare t text;
+begin
+  foreach t in array array['profiles','admin_roles','app_settings','subjects','chapters','topics','questions','question_options',
+    'question_answers','question_solutions','exam_templates','mock_tests','mock_test_questions','user_chapter_stats',
+    'user_chapter_trend','user_progress','daily_activity','mistake_book','bookmarks','practice_sessions','mock_attempts'] loop
+    execute format('alter table public.%I enable row level security', t);
+  end loop;
+end $$;
 
--- helper to (re)create policies idempotently
 do $$
 declare r record;
 begin
@@ -385,36 +345,27 @@ begin
   end loop;
 end $$;
 
--- profiles: own row only
 create policy profiles_select_own on public.profiles for select to authenticated using (id = auth.uid());
 create policy profiles_update_own on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
-
--- admin_roles: a user may see their own role; only admins manage roles
 create policy admin_roles_select_own on public.admin_roles for select to authenticated using (user_id = auth.uid());
+create policy settings_admin on public.app_settings for all to authenticated using (public.is_content_admin()) with check (public.is_content_admin());
 
--- syllabus: readable by everyone signed in; writable by content admins
+-- content: syllabus/templates readable when signed in; questions readable by admins
+-- (students read published content from the static export, not the database)
 create policy subjects_read on public.subjects for select to authenticated using (true);
 create policy subjects_admin on public.subjects for all to authenticated using (public.is_content_admin()) with check (public.is_content_admin());
 create policy chapters_read on public.chapters for select to authenticated using (true);
 create policy chapters_admin on public.chapters for all to authenticated using (public.is_content_admin()) with check (public.is_content_admin());
 create policy topics_read on public.topics for select to authenticated using (true);
 create policy topics_admin on public.topics for all to authenticated using (public.is_content_admin()) with check (public.is_content_admin());
-
--- questions: published readable by students; admins full access
-create policy questions_read_published on public.questions for select to authenticated using (status = 'published' or public.is_content_admin());
+create policy questions_read on public.questions for select to authenticated using (status = 'published' or public.is_content_admin());
 create policy questions_admin on public.questions for all to authenticated using (public.is_content_admin()) with check (public.is_content_admin());
-create policy options_read on public.question_options for select to authenticated
-  using (exists (select 1 from public.questions q where q.id = question_id and (q.status = 'published' or public.is_content_admin())));
+create policy options_read on public.question_options for select to authenticated using (public.is_content_admin());
 create policy options_admin on public.question_options for all to authenticated using (public.is_content_admin()) with check (public.is_content_admin());
--- answers & solutions: admins only (students receive them through server-side evaluation)
 create policy answers_admin on public.question_answers for all to authenticated using (public.is_content_admin()) with check (public.is_content_admin());
 create policy solutions_admin on public.question_solutions for all to authenticated using (public.is_content_admin()) with check (public.is_content_admin());
-
--- templates
 create policy templates_read on public.exam_templates for select to authenticated using (is_active or public.is_content_admin());
 create policy templates_admin on public.exam_templates for all to authenticated using (public.is_content_admin()) with check (public.is_content_admin());
-
--- mock tests: official published ones + own custom ones
 create policy mocks_read on public.mock_tests for select to authenticated
   using ((owner_id is null and is_published) or owner_id = auth.uid() or public.is_content_admin());
 create policy mocks_admin on public.mock_tests for all to authenticated using (public.is_content_admin()) with check (public.is_content_admin());
@@ -423,25 +374,23 @@ create policy mtq_read on public.mock_test_questions for select to authenticated
     and ((m.owner_id is null and m.is_published) or m.owner_id = auth.uid() or public.is_content_admin())));
 create policy mtq_admin on public.mock_test_questions for all to authenticated using (public.is_content_admin()) with check (public.is_content_admin());
 
--- private student data: read own. Writes that affect scoring go through the server.
-create policy sessions_own_read on public.practice_sessions for select to authenticated using (user_id = auth.uid());
-create policy attempts_own_read on public.practice_attempts for select to authenticated using (user_id = auth.uid());
-create policy mock_attempts_own_read on public.mock_attempts for select to authenticated using (user_id = auth.uid());
-create policy mock_responses_own_read on public.mock_responses for select to authenticated
-  using (exists (select 1 from public.mock_attempts a where a.id = attempt_id and a.user_id = auth.uid()));
-create policy daily_own_read on public.daily_activity for select to authenticated using (user_id = auth.uid());
+-- student data: read own; scoring-relevant writes only through functions
+create policy stats_own on public.user_chapter_stats for select to authenticated using (user_id = auth.uid());
+create policy trend_own on public.user_chapter_trend for select to authenticated using (user_id = auth.uid());
+create policy progress_own on public.user_progress for select to authenticated using (user_id = auth.uid());
+create policy daily_own on public.daily_activity for select to authenticated using (user_id = auth.uid());
+create policy sessions_own on public.practice_sessions for select to authenticated using (user_id = auth.uid());
+create policy attempts_own on public.mock_attempts for select to authenticated using (user_id = auth.uid());
+create policy bookmarks_own on public.bookmarks for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy mistakes_read on public.mistake_book for select to authenticated using (user_id = auth.uid());
+create policy mistakes_update on public.mistake_book for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy mistakes_delete on public.mistake_book for delete to authenticated using (user_id = auth.uid());
 
-create policy bookmarks_own_all on public.bookmarks for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
-
-create policy mistakes_own_read on public.mistake_book for select to authenticated using (user_id = auth.uid());
-create policy mistakes_own_update on public.mistake_book for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
-create policy mistakes_own_delete on public.mistake_book for delete to authenticated using (user_id = auth.uid());
-
--- Students may only change the classification / revision columns of their mistakes.
 revoke update on public.mistake_book from authenticated;
 grant update (category, note, revised, revised_at) on public.mistake_book to authenticated;
 revoke update on public.profiles from authenticated;
 grant update (display_name, target_exam, prep_start_date, target_exam_date, onboarded) on public.profiles to authenticated;
+revoke insert on public.bookmarks from authenticated;
+grant insert (user_id, question_id) on public.bookmarks to authenticated;
 
--- anon gets nothing
 revoke all on all tables in schema public from anon;

@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Eye } from "lucide-react";
-import { revealSolutionAction } from "@/actions/practice";
 import { Button } from "@/components/ui/button";
 import { Html } from "@/components/html";
+import { api, formatKey } from "@/lib/api";
+import { renderMath } from "@/lib/render-math";
 
-export function RevealSolution({ questionId }: { questionId: string }) {
+export function RevealSolution({ questionId, qtype }: { questionId: string; qtype: string }) {
   const [state, setState] = useState<{ html?: string; answer?: string; error?: string } | null>(null);
-  const [pending, start] = useTransition();
-  if (state?.html !== undefined || state?.answer) {
+  const [pending, setPending] = useState(false);
+  if (state?.answer !== undefined) {
     return (
       <div className="animate-rise rounded-2xl border border-line bg-surface p-5">
         <p className="mb-2 font-mono text-[11px] uppercase tracking-wider text-subtle">Answer: <span className="text-fg">{state.answer}</span></p>
@@ -22,12 +23,17 @@ export function RevealSolution({ questionId }: { questionId: string }) {
       <Button
         variant="outline"
         disabled={pending}
-        onClick={() =>
-          start(async () => {
-            const r = await revealSolutionAction(questionId);
-            setState(r.ok ? { html: r.solutionHtml ?? "", answer: r.correctText } : { error: r.error });
-          })
-        }
+        onClick={async () => {
+          setPending(true);
+          try {
+            const s = await api.solution(questionId);
+            setState({ html: renderMath(s.sol ?? ""), answer: formatKey(qtype, s) });
+          } catch (e) {
+            setState({ error: e instanceof Error ? e.message : String(e) });
+          } finally {
+            setPending(false);
+          }
+        }}
       >
         <Eye className="h-4 w-4" /> {pending ? "Loading…" : "View solution"}
       </Button>

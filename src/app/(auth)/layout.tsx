@@ -1,7 +1,9 @@
+"use client";
+
+import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { isSupabaseConfigured } from "@/lib/env";
-import Link from "next/link";
+import { isConfigured } from "@/lib/supabase";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -13,7 +15,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </header>
       <main className="relative flex flex-1 items-start justify-center px-5 pb-16 pt-6 sm:items-center sm:pt-0">
         <div className="w-full max-w-sm animate-rise">
-          {!isSupabaseConfigured() ? (
+          {!isConfigured ? (
             <div className="mb-4 rounded-xl border border-warning/40 bg-warning-soft p-3 text-sm text-warning">
               The backend is not configured yet. See <Link className="underline" href="/setup">setup</Link>.
             </div>

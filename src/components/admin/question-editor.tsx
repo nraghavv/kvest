@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Plus, Trash2 } from "lucide-react";
-import { saveQuestionAction, uploadQuestionImageAction, type QuestionPayload } from "@/actions/admin";
+import { saveQuestion, uploadImage, type QuestionPayload } from "@/lib/admin";
 import { Html } from "@/components/html";
 import { Button } from "@/components/ui/button";
 import { Field, FormError, FormSuccess, Input, Select, Textarea } from "@/components/ui/form";
@@ -32,7 +32,7 @@ export function QuestionEditor({ syllabus, initial }: { syllabus: Syl[]; initial
       chapterId: "",
       topicId: null,
       exams: [],
-      difficulty: "medium",
+      difficulty: "medium" as string,
       qtype: "single",
       statement: "",
       imageUrl: null,
@@ -45,13 +45,13 @@ export function QuestionEditor({ syllabus, initial }: { syllabus: Syl[]; initial
       source: "",
       year: null,
       tags: [],
-      status: "draft",
+      status: "draft" as const,
       solution: "",
     }
   );
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, setPending] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   const subject = syllabus.find((s) => s.id === q.subjectId);
@@ -67,27 +67,26 @@ export function QuestionEditor({ syllabus, initial }: { syllabus: Syl[]; initial
 
   async function upload(file: File) {
     setUploading(true);
-    const fd = new FormData();
-    fd.append("file", file);
-    const r = await uploadQuestionImageAction(fd);
-    setUploading(false);
-    if (r.ok) set({ imageUrl: r.url! });
-    else setError(r.error ?? "Upload failed");
+    try {
+      set({ imageUrl: await uploadImage(file) });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
   }
 
   function save() {
     setError(null);
     setMessage(null);
-    start(async () => {
-      const r = await saveQuestionAction({ ...q, id: initial?.id, topicId: q.topicId || null, source: q.source || null });
-      if (!r.ok) {
-        setError(r.error ?? "Could not save");
-        return;
-      }
-      setMessage("Saved.");
-      if (!initial?.id) router.replace(`/admin/questions/${r.id}`);
-      else router.refresh();
-    });
+    setPending(true);
+    saveQuestion({ ...q, id: initial?.id, topicId: q.topicId || null, source: q.source || null })
+      .then((id) => {
+        setMessage("Saved. Published questions reach students on the next “Publish to students”.");
+        if (!initial?.id) router.replace(`/admin/question/?id=${id}`);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : "Could not save"))
+      .finally(() => setPending(false));
   }
 
   return (
@@ -145,7 +144,7 @@ export function QuestionEditor({ syllabus, initial }: { syllabus: Syl[]; initial
             </Select>
           </Field>
           <Field label="Difficulty" htmlFor="difficulty">
-            <Select id="difficulty" value={q.difficulty} onChange={(e) => set({ difficulty: e.target.value as "easy" })}>
+            <Select id="difficulty" value={q.difficulty} onChange={(e) => set({ difficulty: e.target.value })}>
               <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
             </Select>
           </Field>
@@ -207,7 +206,7 @@ export function QuestionEditor({ syllabus, initial }: { syllabus: Syl[]; initial
 
         <div className="flex flex-wrap items-end gap-3 border-t border-line pt-4">
           <Field label="Status" htmlFor="status">
-            <Select id="status" value={q.status} onChange={(e) => set({ status: e.target.value as "draft" })} className="w-40">
+            <Select id="status" value={q.status} onChange={(e) => set({ status: e.target.value as QuestionPayload["status"] })} className="w-40">
               <option value="draft">Draft</option><option value="review">In review</option><option value="published">Published</option>
             </Select>
           </Field>
