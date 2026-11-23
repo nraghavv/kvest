@@ -32,7 +32,7 @@ Browser ── static HTML/JS + question bank JSON ──▶ CDN (Vercel / Cloud
 | Mock tests | Configurable templates (sections, duration, marking incl. partial marking). Full-length, subject-wise, chapter-wise, custom and a daily challenge. Timer, palette, save & next, mark for review, clear response, autosave with offline queue, refresh/resume, server-side deadline, auto-submit, idempotent submission, subject/chapter breakdown and question review |
 | Analytics | Totals, accuracy, correct/incorrect/unattempted, avg time, subject/chapter/difficulty accuracy, weekly trend, mock score progression, activity and streaks, deterministic weakness detection with actionable suggestions, first-vs-latest comparisons |
 | Mistake book | Automatic collection, student-chosen classification, notes, revised flag, “fixed on retry”, filters, bookmarks tab, revision sessions from mistakes / bookmarks / attempted / weak chapters |
-| Content manager | `/admin` for content roles only: questions with live LaTeX preview, images (Supabase Storage), solutions, draft → review → published, syllabus management, CSV import, official mocks, template editing, and **Publish to students** (rebuilds the static bank via a deploy hook) |
+| Content manager | `/admin` for content roles only: questions with live LaTeX preview, images (Supabase Storage), solutions, draft → review → published, syllabus management, CSV import, a **mock builder** (hand-pick questions incl. PYQs, or auto-generate by *hotness*), template editing, and **Rebuild site now** (refreshes the static bank via a deploy hook) |
 
 ## Set up (free)
 
@@ -47,8 +47,19 @@ Browser ── static HTML/JS + question bank JSON ──▶ CDN (Vercel / Cloud
 
 The student-facing bank is regenerated at build time. After publishing questions in `/admin`:
 
-* Create a **Deploy Hook** (Vercel → *Settings* → *Git* → *Deploy Hooks*), paste it once in **Content manager → Mocks & publishing**, then click **Publish to students** whenever you want changes to go live. The hook URL is stored privately in the database and called with `pg_net`.
+* Create a **Deploy Hook** (Vercel → *Settings* → *Git* → *Deploy Hooks*), paste it once in **Content manager → Mocks & publishing**, then click **Rebuild site now** whenever you want changes to go live. The hook URL is stored privately in the database and called with `pg_net`.
 * Or simply redeploy from the Vercel dashboard.
+
+### Building official mocks
+
+**Content manager → Mocks & publishing → New mock.** Choose the exam and pattern, then either:
+
+* **Pick questions** — search and filter the whole bank (PYQs only, year, chapter, difficulty, type, “not in other mocks”), preview each question with its answer, and add it; or
+* **Auto (hotness)** — set questions per section and a difficulty mix, optionally limit chapters, and generate.
+
+*Hotness* is computed from your own PYQs: each PYQ counts 1 for the latest exam year and 0.8× for every year older. A chapter's (and topic's) hotness is its share of that weight relative to the hottest chapter in the same subject. A question scores `50% chapter + 25% topic + 25% its own PYQ recency`. Auto mode splits each section across chapters in proportion to chapter hotness (D'Hondt, so colder chapters still appear), then draws questions weighted by score, steered to the difficulty mix and away from questions already used in other mocks. Every pick can be previewed, swapped (🔀) or removed before saving.
+
+A mock can be published only when all its questions are published *and* on the student site (i.e. included in the last rebuild). Mocks that students have attempted keep their question list; duplicate them to make changes.
 
 ## Capacity on free plans (estimates)
 

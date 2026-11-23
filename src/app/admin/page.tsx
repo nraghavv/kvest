@@ -28,7 +28,7 @@ export default function AdminHome() {
           { href: "/admin/question/", icon: PenSquare, t: "Write a question", d: "With LaTeX preview, images and solution" },
           { href: "/admin/syllabus/", icon: ListTree, t: "Manage syllabus", d: "Subjects, chapters, topics" },
           { href: "/admin/import/", icon: FileUp, t: "Bulk import", d: "Upload questions from CSV" },
-          { href: "/admin/mocks/", icon: Timer, t: "Mocks & publishing", d: "Exam patterns, official mocks, site rebuild" },
+          { href: "/admin/mocks/", icon: Timer, t: "Mocks & publishing", d: "Build mocks from PYQs, publish, rebuild site" },
         ].map(({ href, icon: Icon, t, d }) => (
           <Link key={href} href={href} className="rounded-2xl border border-line bg-surface p-4 hover:border-line-strong">
             <Icon className="h-5 w-5 text-primary dark:text-accent" />
@@ -38,7 +38,7 @@ export default function AdminHome() {
         ))}
       </div>
       <p className="mt-8 rounded-xl bg-warning-soft p-3 text-sm text-warning">
-        Students see the question bank from a static copy that is regenerated on each deploy. After publishing new questions, use “Publish to students” on the Mocks &amp; publishing page.
+        Students see the question bank from a static copy that is regenerated on each deploy. After publishing new questions, use “Rebuild site now” on the Mocks &amp; publishing page.
       </p>
     </>
   );

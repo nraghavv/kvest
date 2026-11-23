@@ -1,67 +1,119 @@
 "use client";
 
 import { useState } from "react";
-import { Rocket } from "lucide-react";
-import { SyllabusSelect } from "@/components/practice/syllabus-select";
+import Link from "next/link";
+import { Pencil, Plus, Rocket, Trash2 } from "lucide-react";
 import { SubmitForm } from "@/components/submit-form";
+import { Button, LinkButton } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Field, Input, Textarea } from "@/components/ui/form";
 import { Badge, PageHeader } from "@/components/ui/misc";
 import { PageSkeleton } from "@/components/ui/state";
-import { rpc } from "@/lib/api";
-import { adminSyllabus, requestRebuild } from "@/lib/admin";
+import { requestRebuild } from "@/lib/admin";
+import { all, attemptedMocks, deleteMock, liveIds, loadOfficialMocks, setMockPublished, type OfficialMock } from "@/lib/mock-builder-data";
 import { examLabel } from "@/lib/exams";
 import { sb } from "@/lib/supabase";
 import { useAsync } from "@/lib/use-async";
 
-function PublishToggle({ id, published }: { id: string; published: boolean }) {
-  const [on, setOn] = useState(published);
+function MockRow({ m, attempted, health, hasHook, onChange }: {
+  m: OfficialMock; attempted: boolean; health: { draft: number; notLive: number }; hasHook: boolean; onChange: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true); setErr(null);
+    try { await fn(); onChange(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  const blocked = health.draft > 0 || health.notLive > 0;
   return (
-    <span className="inline-flex flex-col items-end gap-1">
-      <button
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true); setErr(null);
-          const { data, error } = await sb().from("mock_tests").update({ is_published: !on }).eq("id", id).select("id");
-          setBusy(false);
-          if (error) setErr(error.message);
-          else if (!data?.length) setErr("Not saved: your account is not an admin (check ADMIN_EMAILS, then log out and in).");
-          else setOn(!on);
-        }}
-        className={`rounded-lg px-2.5 py-1 text-xs ${on ? "bg-success-soft text-success" : "bg-surface-2 text-muted"}`}
-      >
-        {busy ? "Saving…" : on ? "Published" : "Unpublished"}
-      </button>
-      {err ? <span className="max-w-56 text-right text-xs text-danger">{err}</span> : null}
-    </span>
+    <li className="px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <Link href={`/admin/mocks/build/?id=${m.id}`} className="block truncate text-sm font-medium hover:underline">{m.title}</Link>
+          <p className="text-xs text-muted">{examLabel(m.exam)} · {m.kind} · {m.question_count} Q · {m.duration_minutes} min{attempted ? " · attempted" : ""}</p>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {m.is_published ? <Badge tone="success">Live for students</Badge> : <Badge>Draft</Badge>}
+            {health.draft ? <Badge tone="warning">{health.draft} unpublished question(s)</Badge> : null}
+            {health.notLive ? <Badge tone="warning">{health.notLive} waiting for site rebuild</Badge> : null}
+          </div>
+        </div>
+        <div className="flex items-center gap-1">
+          {m.is_published ? (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => setMockPublished(m.id, false))}>Unpublish</Button>
+          ) : (
+            <Button size="sm" disabled={busy || blocked} title={blocked ? "Fix the warnings first" : undefined} onClick={() => run(() => setMockPublished(m.id, true))}>Publish</Button>
+          )}
+          <LinkButton href={`/admin/mocks/build/?id=${m.id}`} size="sm" variant="ghost"><Pencil className="h-4 w-4" /></LinkButton>
+          {!attempted ? (
+            <Button size="sm" variant="ghost" aria-label="Delete" disabled={busy} onClick={() => { if (confirm(`Delete “${m.title}”?`)) run(() => deleteMock(m.id)); }}><Trash2 className="h-4 w-4" /></Button>
+          ) : null}
+        </div>
+      </div>
+      {health.notLive && !m.is_published ? (
+        <p className="mt-1 text-xs text-muted">{hasHook ? "Click “Rebuild site now” above, wait ~3 minutes, then reload this page and publish." : "Set up the deploy hook above, rebuild the site, then publish."}</p>
+      ) : null}
+      {health.draft ? <p className="mt-1 text-xs text-muted">Publish those questions in Questions (or remove them from the mock) first.</p> : null}
+      {err ? <p className="mt-1 text-xs text-danger">{err}</p> : null}
+    </li>
   );
 }
 
 export default function AdminMocksPage() {
   const { data, reload } = useAsync(async () => {
-    const [t, m, s, syllabus] = await Promise.all([
+    const [t, mocks, s, live] = await Promise.all([
       sb().from("exam_templates").select("*").order("exam"),
-      sb().from("mock_tests").select("id, title, exam, kind, duration_minutes, is_published, question_count").is("owner_id", null).neq("kind", "daily").order("created_at", { ascending: false }).limit(50),
+      loadOfficialMocks(),
       sb().from("app_settings").select("key, value").in("key", ["deploy_hook_url", "last_rebuild_request"]),
-      adminSyllabus(),
+      liveIds(),
     ]);
+    const ids = mocks.map((m) => m.id);
+    const [attempted, rows, statuses] = await Promise.all([
+      attemptedMocks(ids),
+      ids.length ? all<{ mock_test_id: string; question_id: string }>((a, b) => sb().from("mock_test_questions").select("mock_test_id, question_id").in("mock_test_id", ids).order("mock_test_id").range(a, b)) : Promise.resolve([]),
+      all<{ id: string; status: string }>((a, b) => sb().from("questions").select("id, status").order("id").range(a, b)),
+    ]);
+    const status = new Map(statuses.map((q) => [q.id, q.status]));
+    const health = new Map<string, { draft: number; notLive: number }>();
+    for (const r of rows) {
+      const h = health.get(r.mock_test_id) ?? { draft: 0, notLive: 0 };
+      if (status.get(r.question_id) !== "published") h.draft++;
+      else if (!live.has(r.question_id)) h.notLive++;
+      health.set(r.mock_test_id, h);
+    }
     const settings = Object.fromEntries((s.data ?? []).map((r) => [r.key, r.value]));
-    return { templates: t.data ?? [], mocks: m.data ?? [], settings, syllabus };
+    return { templates: t.data ?? [], mocks, settings, attempted, health };
   }, []);
   if (!data) return <PageSkeleton />;
   return (
     <>
-      <PageHeader title="Mocks & publishing" description="Templates define section patterns, duration and marking. Official patterns change — edit them here rather than in code." />
+      <PageHeader title="Mocks & publishing" description="Build official mocks from your question bank, publish them, and keep exam patterns up to date." />
 
       <Card className="mb-6">
         <CardContent className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div>
-            <p className="flex items-center gap-2 font-semibold"><Rocket className="h-4 w-4 text-primary dark:text-accent" /> Publish to students</p>
-            <p className="mt-1 text-sm text-muted">Students read questions from a static copy regenerated on every build. After adding or publishing questions, rebuild the site.</p>
-            {data.settings.last_rebuild_request ? <p className="mt-2 text-xs text-subtle">Last requested {new Date(data.settings.last_rebuild_request).toLocaleString("en-IN")}</p> : null}
-            <SubmitForm submitLabel="Publish to students" pendingLabel="Requesting…" buttonClassName="mt-3" onSubmit={async () => requestRebuild()} />
+            <p className="flex items-center gap-2 font-semibold"><Rocket className="h-4 w-4 text-primary dark:text-accent" /> Publish questions to students</p>
+            <p className="mt-1 text-sm text-muted">
+              Students load question text from a fast static copy of the site. New or edited questions reach students after a rebuild (about 2–3 minutes).
+              Publishing a <em>mock</em> is instant once its questions are on the site.
+            </p>
+            {data.settings.last_rebuild_request ? <p className="mt-2 text-xs text-subtle">Last rebuild requested {new Date(data.settings.last_rebuild_request).toLocaleString("en-IN")}</p> : null}
+            {data.settings.deploy_hook_url ? (
+              <SubmitForm submitLabel="Rebuild site now" pendingLabel="Requesting…" buttonClassName="mt-3" onSubmit={async () => {
+                const r = await requestRebuild();
+                if (!/requested/i.test(r)) throw new Error(r);
+                await reload();
+                return r;
+              }} />
+            ) : (
+              <div className="mt-3 rounded-lg bg-warning-soft p-3 text-sm text-warning">
+                <p className="font-medium">One-time setup needed</p>
+                <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+                  <li>Vercel → <strong>kvest</strong> → Settings → Git → <strong>Deploy Hooks</strong>.</li>
+                  <li>Name it <code>kvest</code>, branch <code>main</code>, click <strong>Create Hook</strong>, copy the URL.</li>
+                  <li>Paste it on the right and click <strong>Save deploy hook</strong>.</li>
+                </ol>
+              </div>
+            )}
           </div>
           <SubmitForm
             submitLabel="Save deploy hook"
@@ -70,14 +122,16 @@ export default function AdminMocksPage() {
             buttonClassName="mt-3"
             onSubmit={async (fd) => {
               const url = String(fd.get("hook") ?? "").trim();
-              if (url && !/^https:\/\//.test(url)) throw new Error("Paste the full https:// deploy hook URL");
+              if (url.startsWith("•")) return "Already saved. Paste a new URL to replace it.";
+              if (url && !/^https:\/\/api\.vercel\.com\/v1\/integrations\/deploy\/|^https:\/\//.test(url)) throw new Error("Paste the full https:// deploy hook URL");
               const { error } = await sb().from("app_settings").upsert({ key: "deploy_hook_url", value: url });
               if (error) throw new Error(error.message);
-              return "Saved.";
+              await reload();
+              return url ? "Saved. Use “Rebuild site now” whenever you add questions." : "Removed.";
             }}
           >
-            <Field label="Deploy hook URL" htmlFor="hook" hint="Vercel → Project → Settings → Git → Deploy Hooks (or Cloudflare Pages → Settings → Builds → Deploy hooks). Stored privately in the database.">
-              <Input id="hook" name="hook" type="url" placeholder="https://api.vercel.com/v1/integrations/deploy/…" defaultValue={data.settings.deploy_hook_url ? "••••••• (saved)" : ""} onFocus={(e) => { if (e.currentTarget.value.startsWith("•")) e.currentTarget.value = ""; }} />
+            <Field label="Deploy hook URL" htmlFor="hook" hint="Stored privately in the database; only admins can read it.">
+              <Input id="hook" name="hook" type="text" placeholder="https://api.vercel.com/v1/integrations/deploy/…" defaultValue={data.settings.deploy_hook_url ? "••••••• (saved)" : ""} onFocus={(e) => { if (e.currentTarget.value.startsWith("•")) e.currentTarget.value = ""; }} />
             </Field>
           </SubmitForm>
         </CardContent>
@@ -85,48 +139,16 @@ export default function AdminMocksPage() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="space-y-4">
-          <h2 className="text-sm font-semibold">Official mock tests</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Official mock tests</h2>
+            <LinkButton href="/admin/mocks/build/" size="sm"><Plus className="h-4 w-4" />New mock</LinkButton>
+          </div>
           <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
             {data.mocks.map((m) => (
-              <li key={m.id} className="flex items-center gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{m.title}</p>
-                  <p className="text-xs text-muted">{examLabel(m.exam)} · {m.kind} · {m.question_count} Q · {m.duration_minutes} min</p>
-                </div>
-                <PublishToggle id={m.id} published={m.is_published} />
-              </li>
+              <MockRow key={m.id} m={m} attempted={data.attempted.has(m.id)} health={data.health.get(m.id) ?? { draft: 0, notLive: 0 }} hasHook={!!data.settings.deploy_hook_url} onChange={reload} />
             ))}
-            {!data.mocks.length ? <li className="p-4 text-sm text-muted">No official mocks yet.</li> : null}
+            {!data.mocks.length ? <li className="p-4 text-sm text-muted">No official mocks yet. Click <strong>New mock</strong> to build one from PYQs.</li> : null}
           </ul>
-          <Card><CardContent>
-            <p className="mb-3 font-semibold">Create an official mock</p>
-            <SubmitForm
-              submitLabel="Create (unpublished)"
-              pendingLabel="Building…"
-              buttonClassName="mt-4"
-              onSubmit={async (fd) => {
-                const v = (k: string) => (fd.get(k) ? String(fd.get(k)) : null);
-                const title = v("title");
-                if (!title || title.length < 3) throw new Error("Give the mock a title");
-                await rpc("admin_create_official_mock", {
-                  p_title: title, p_template: v("templateId"), p_kind: v("kind"), p_subject: v("subjectId"), p_chapter: v("chapterId"),
-                  p_count: Number(v("count") ?? 30), p_duration: v("duration") ? Number(v("duration")) : null, p_description: v("description"),
-                });
-                await reload();
-                return `Created “${title}” (unpublished).`;
-              }}
-            >
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Title" htmlFor="title"><Input id="title" name="title" required /></Field>
-                <Field label="Template" htmlFor="templateId"><Select id="templateId" name="templateId">{data.templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></Field>
-                <Field label="Type" htmlFor="kind"><Select id="kind" name="kind"><option value="full">Full length (template pattern)</option><option value="subject">Subject-wise</option><option value="chapter">Chapter-wise</option><option value="custom">Custom</option></Select></Field>
-                <Field label="Questions (non-full)" htmlFor="count"><Input id="count" name="count" type="number" min={1} max={300} defaultValue={30} /></Field>
-                <SyllabusSelect syllabus={data.syllabus} showTopic={false} allLabel="Any" />
-                <Field label="Duration override (min)" htmlFor="duration"><Input id="duration" name="duration" type="number" min={5} max={600} placeholder="Template default" /></Field>
-                <div className="sm:col-span-2"><Field label="Description" htmlFor="description"><Input id="description" name="description" maxLength={500} /></Field></div>
-              </div>
-            </SubmitForm>
-          </CardContent></Card>
         </div>
 
         <div className="space-y-4">
