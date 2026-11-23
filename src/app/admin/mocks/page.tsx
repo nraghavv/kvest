@@ -16,13 +16,26 @@ import { useAsync } from "@/lib/use-async";
 
 function PublishToggle({ id, published }: { id: string; published: boolean }) {
   const [on, setOn] = useState(published);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   return (
-    <button
-      onClick={async () => { const { error } = await sb().from("mock_tests").update({ is_published: !on }).eq("id", id); if (!error) setOn(!on); }}
-      className={`rounded-lg px-2.5 py-1 text-xs ${on ? "bg-success-soft text-success" : "bg-surface-2 text-muted"}`}
-    >
-      {on ? "Published" : "Unpublished"}
-    </button>
+    <span className="inline-flex flex-col items-end gap-1">
+      <button
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true); setErr(null);
+          const { data, error } = await sb().from("mock_tests").update({ is_published: !on }).eq("id", id).select("id");
+          setBusy(false);
+          if (error) setErr(error.message);
+          else if (!data?.length) setErr("Not saved: your account is not an admin (check ADMIN_EMAILS, then log out and in).");
+          else setOn(!on);
+        }}
+        className={`rounded-lg px-2.5 py-1 text-xs ${on ? "bg-success-soft text-success" : "bg-surface-2 text-muted"}`}
+      >
+        {busy ? "Saving…" : on ? "Published" : "Unpublished"}
+      </button>
+      {err ? <span className="max-w-56 text-right text-xs text-danger">{err}</span> : null}
+    </span>
   );
 }
 
