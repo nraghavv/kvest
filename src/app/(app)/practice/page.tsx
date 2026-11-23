@@ -10,7 +10,7 @@ import { Badge, EmptyState, PageHeader } from "@/components/ui/misc";
 import { requireStudent } from "@/lib/auth";
 import { EXAMS, examFamily } from "@/lib/exams";
 import { createClient } from "@/lib/supabase/server";
-import { loadSyllabus } from "@/lib/syllabus";
+import { getSyllabus } from "@/lib/question-cache";
 import { formatDateTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Practice" };
@@ -25,7 +25,7 @@ export default async function PracticePage({
   const supabase = await createClient();
   const exam = profile.target_exam!;
   const [syllabus, { data: sessions }] = await Promise.all([
-    loadSyllabus(supabase, examFamily(exam)),
+    getSyllabus(examFamily(exam)),
     supabase
       .from("practice_sessions")
       .select("id, title, mode, kind, question_ids, created_at, completed_at, score, max_score")

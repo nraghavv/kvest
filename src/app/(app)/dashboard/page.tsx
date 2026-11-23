@@ -23,7 +23,7 @@ import { requireStudent } from "@/lib/auth";
 import { currentStreak, detectWeaknesses, istDay, summarise } from "@/lib/analytics";
 import { examLabel } from "@/lib/exams";
 import { createClient } from "@/lib/supabase/server";
-import { loadAttemptRows, loadDailyActivity, loadSubmittedMocks } from "@/lib/student-data";
+import { loadDailyActivity, loadRecent, loadRepeatedMistakes, loadStats, loadSubmittedMocks } from "@/lib/student-data";
 import { formatDateTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -37,17 +37,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const { user, profile } = await requireStudent();
   const supabase = await createClient();
-  const [rows, daily, mocks] = await Promise.all([
-    loadAttemptRows(supabase, user.id, 3000),
-    loadDailyActivity(supabase, user.id),
+  const [statRows, daily, mocks, recentRows, repeated, { count: mockCount }] = await Promise.all([
+    loadStats(supabase, user.id),
+    loadDailyActivity(supabase, user.id, 60),
     loadSubmittedMocks(supabase, user.id, 5),
+    loadRecent(supabase, user.id, 60),
+    loadRepeatedMistakes(supabase, user.id),
+    supabase.from("mock_attempts").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "submitted"),
   ]);
-  const { count: mockCount } = await supabase.from("mock_attempts").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "submitted");
-  const stats = summarise(rows);
+  const stats = summarise(statRows);
   const streak = currentStreak(daily.filter((d) => d.attempted > 0).map((d) => d.day));
-  const weak = detectWeaknesses(rows).slice(0, 3);
-  const recent = rows.filter((r) => r.is_correct !== null).slice(0, 6);
-  const isNew = rows.length === 0 && (mockCount ?? 0) === 0;
+  const weak = detectWeaknesses(statRows, repeated, recentRows).slice(0, 3);
+  const recent = recentRows.slice(0, 6);
+  const isNew = stats.attempted === 0 && (mockCount ?? 0) === 0;
   const today = daily.find((d) => d.day === istDay(new Date()));
   const daysLeft = profile.target_exam_date ? Math.ceil((new Date(profile.target_exam_date).getTime() - Date.now()) / 86400000) : null;
 
@@ -67,7 +69,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Questions attempted" value={stats.attempted} hint={`${stats.uniqueQuestions} unique`} icon={<Target className="h-4 w-4" />} />
+        <StatCard label="Questions attempted" value={stats.attempted} hint={stats.unattempted ? `${stats.unattempted} skipped in mocks` : undefined} icon={<Target className="h-4 w-4" />} />
         <StatCard label="Overall accuracy" value={stats.attempted ? `${stats.accuracy}%` : "—"} hint={stats.attempted ? `${stats.correct} correct · ${stats.incorrect} wrong` : "Attempt a question to start"} icon={<CheckCircle2 className="h-4 w-4" />} tone="success" />
         <StatCard label="Mock tests completed" value={mockCount ?? 0} icon={<Timer className="h-4 w-4" />} tone="blue" />
         <StatCard label="Practice streak" value={`${streak} day${streak === 1 ? "" : "s"}`} hint={streak ? "Practise today to extend it" : "Solve one question to begin"} icon={<Flame className="h-4 w-4" />} tone="warning" />

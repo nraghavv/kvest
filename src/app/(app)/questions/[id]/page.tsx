@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/misc";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { loadClientQuestions, renderQuestion } from "@/lib/questions";
+import { getRenderedQuestions } from "@/lib/question-cache";
 import { formatResponse } from "@/lib/scoring";
 import { formatDateTime } from "@/lib/utils";
 import { formatDuration } from "@/lib/analytics";
@@ -19,7 +19,7 @@ export default async function QuestionPage({ params }: { params: Promise<{ id: s
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { user } = await requireStudent();
   const supabase = await createClient();
-  const [q] = await loadClientQuestions(supabase, [id]);
+  const [q] = await getRenderedQuestions([id]);
   if (!q) notFound();
   const [{ data: attempts }, { data: bm }] = await Promise.all([
     supabase.from("practice_attempts").select("id, response, is_correct, marks, time_spent_sec, source, created_at").eq("user_id", user.id).eq("question_id", id).order("created_at", { ascending: false }).limit(20),
@@ -32,7 +32,7 @@ export default async function QuestionPage({ params }: { params: Promise<{ id: s
         sessionId={null}
         mode="practice"
         title={`Question ${q.code}`}
-        questions={[renderQuestion(q)]}
+        questions={[q]}
         initial={{}}
         bookmarked={(bm ?? []).map((b) => b.question_id as string)}
         backHref="/questions"

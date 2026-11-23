@@ -6,13 +6,22 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured, supabaseServiceKey } from "@/lib/env";
 import type { Profile } from "@/lib/types";
 
-export const getUser = cache(async () => {
+export interface AuthUser {
+  id: string;
+  email: string | null;
+}
+
+/**
+ * The signed-in user, from verified JWT claims. With Supabase's asymmetric signing
+ * keys this is checked locally (no network round trip per request).
+ */
+export const getUser = cache(async (): Promise<AuthUser | null> => {
   if (!isSupabaseConfigured()) return null;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user;
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims?.sub) return null;
+  return { id: claims.sub, email: (claims.email as string | undefined) ?? null };
 });
 
 export async function requireUser() {

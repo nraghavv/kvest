@@ -10,8 +10,8 @@ import { requireStudent } from "@/lib/auth";
 import { formatDuration, pct } from "@/lib/analytics";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { loadAnswerKeys, loadClientQuestions, loadSolutions } from "@/lib/questions";
-import { renderMath } from "@/lib/render-math";
+import { loadClientQuestions, renderQuestion } from "@/lib/questions";
+import { getKeys, getRenderedQuestions } from "@/lib/question-cache";
 import { formatAnswer, formatResponse } from "@/lib/scoring";
 import { formatDateTime } from "@/lib/utils";
 import type { SectionSummary } from "@/lib/mock-engine";
@@ -32,12 +32,16 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
   const admin = createAdminClient();
   const { data: mtq } = await admin.from("mock_test_questions").select("question_id, position").eq("mock_test_id", attempt.mock_test_id).order("position");
   const order = (mtq ?? []).map((r) => r.question_id as string);
-  const [questions, { data: responses }, keys, sols] = await Promise.all([
-    loadClientQuestions(admin, order),
+  const [cachedQs, { data: responses }, keys] = await Promise.all([
+    getRenderedQuestions(order),
     supabase.from("mock_responses").select("question_id, response, is_correct, marks, time_spent_sec, state").eq("attempt_id", id),
-    loadAnswerKeys(order),
-    loadSolutions(order),
+    getKeys(order),
   ]);
+  const have = new Set(cachedQs.map((q) => q.id));
+  const missing = order.filter((qid) => !have.has(qid));
+  const extra = missing.length ? (await loadClientQuestions(admin, missing)).map(renderQuestion) : [];
+  const qById = new Map([...cachedQs, ...extra].map((q) => [q.id, q]));
+  const questions = order.filter((qid) => qById.has(qid)).map((qid) => qById.get(qid)!);
   const resp = new Map((responses ?? []).map((r) => [r.question_id as string, r]));
   const summary = (attempt.summary ?? { subjects: [], chapters: [] }) as { subjects: SectionSummary[]; chapters: SectionSummary[] };
   const attempted = (attempt.correct ?? 0) + (attempt.incorrect ?? 0);
@@ -95,19 +99,20 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
         </div>
         <div className="space-y-3">
           {filtered.map(({ q, i, r }) => {
-            const key = keys.get(q.id);
+            const cached = keys.get(q.id);
+            const key = cached?.key;
             const status = r?.is_correct === true ? "correct" : r?.is_correct === false ? "wrong" : "skipped";
             return (
               <details key={q.id} className="group rounded-2xl border border-line bg-surface open:border-line-strong">
                 <summary className="flex cursor-pointer list-none items-center gap-3 p-4">
                   <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-semibold ${status === "correct" ? "bg-success-soft text-success" : status === "wrong" ? "bg-danger-soft text-danger" : "bg-surface-2 text-muted"}`}>{i + 1}</span>
-                  <Html html={renderMath(q.statement)} className="line-clamp-1 min-w-0 flex-1 text-sm" />
+                  <Html html={q.statementHtml} className="line-clamp-1 min-w-0 flex-1 text-sm" />
                   <span className="hidden text-xs text-muted sm:inline">{q.chapter}</span>
                   <span className="flex items-center gap-1 text-xs text-muted"><Clock3 className="h-3 w-3" />{formatDuration(Number(r?.time_spent_sec ?? 0))}</span>
                   <Badge tone={status === "correct" ? "success" : status === "wrong" ? "danger" : "neutral"} className="tabular">{Number(r?.marks ?? 0) > 0 ? "+" : ""}{Number(r?.marks ?? 0)}</Badge>
                 </summary>
                 <div className="space-y-4 border-t border-line p-4">
-                  <Html html={renderMath(q.statement)} />
+                  <Html html={q.statementHtml} />
                   {q.options.length ? (
                     <ul className="space-y-1.5 text-sm">
                       {q.options.map((o) => {
@@ -116,7 +121,7 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
                         return (
                           <li key={o.label} className={`flex gap-2 rounded-lg px-3 py-2 ${right ? "bg-success-soft" : chosen ? "bg-danger-soft" : "bg-surface-2"}`}>
                             <span className="font-mono text-xs font-semibold">{o.label}</span>
-                            <Html html={renderMath(o.body)} className="flex-1" />
+                            <Html html={o.html} className="flex-1" />
                             {chosen ? <span className="text-[11px] text-muted">your answer</span> : null}
                           </li>
                         );
@@ -128,10 +133,10 @@ export default async function ResultPage({ params, searchParams }: { params: Pro
                     <span className="mx-2 text-subtle">·</span>
                     <span className="text-muted">Correct: </span><span className="font-mono">{key ? formatAnswer(q.qtype, key) : "—"}</span>
                   </p>
-                  {sols.get(q.id) ? (
+                  {cached?.solutionHtml ? (
                     <div className="rounded-xl bg-surface-2 p-4">
                       <p className="mb-1 font-mono text-[11px] uppercase tracking-wider text-subtle">Solution</p>
-                      <Html html={renderMath(sols.get(q.id)!)} className="text-sm" />
+                      <Html html={cached.solutionHtml} className="text-sm" />
                     </div>
                   ) : null}
                 </div>

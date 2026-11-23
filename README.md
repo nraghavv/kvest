@@ -22,6 +22,19 @@ Next.js 15 (App Router, Server Components, Server Actions) · TypeScript · Tail
 | Mistake book | Automatic collection of wrong answers, student-chosen classification, notes, revised flag, "fixed on retry" tracking, filters (subject/chapter/topic/date/type/status), bookmarks tab, revision sessions from mistakes / bookmarks / attempted / weak chapters |
 | Content manager | `/admin` for content roles only: create/edit/delete questions with live LaTeX preview, image upload to Supabase Storage, solutions, publish workflow (draft → review → published), syllabus management, CSV bulk import with per-row validation, official mocks and exam-template editing |
 
+## Built for scale (10k+ daily students)
+
+* **Aggregates, not raw history.** `user_chapter_stats`, `user_chapter_first` and `daily_activity` are maintained by triggers, so the dashboard and analytics read a few dozen rows per student instead of thousands of attempts.
+* **Question picking in Postgres.** `pick_practice_questions()` filters by exam/syllabus/pool and samples in the database (RLS applies).
+* **Shared render cache.** Questions are rendered to KaTeX HTML once and cached across requests and students (`src/lib/question-cache.ts`), along with answer keys/solutions (server-only) and the syllabus. Admin edits invalidate the cache.
+* **Cheap auth checks.** Sessions are verified from JWT claims (`getClaims`), the middleware only runs on app routes, and the landing page is fully static.
+* **Lean mock autosave.** The exam screen only saves when answers or flags change, batching changes every 15 s, with an offline queue.
+* Lists are paginated and sidebar links don't prefetch.
+
+### Plans for 10k daily students
+
+Free tiers are for development and small pilots. For ~10k daily students use **Vercel Pro** and **Supabase Pro**, and enable Supabase's asymmetric JWT signing keys (default on new projects) so session checks never call the Auth server. Watch *Usage* in both dashboards; the database grows by roughly 100–150 MB per day at that volume.
+
 ## Security model
 
 * Row Level Security on every table. Students can read only their own sessions, attempts, mock attempts/responses, bookmarks, mistakes and activity.

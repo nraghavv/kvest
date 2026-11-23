@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { loadAnswerKeys } from "@/lib/questions";
+import { getKeys } from "@/lib/question-cache";
 import { evaluate, normaliseResponse, ruleFor } from "@/lib/scoring";
 import { istDay } from "@/lib/analytics";
 import { seededShuffle } from "@/lib/utils";
@@ -46,7 +46,7 @@ export async function finalizeMockAttempt(attemptId: string, userId: string, opt
 
   const [{ data: responses }, keys] = await Promise.all([
     admin.from("mock_responses").select("question_id, response, time_spent_sec, state").eq("attempt_id", attemptId),
-    loadAnswerKeys(ids),
+    getKeys(ids),
   ]);
   const respById = new Map((responses ?? []).map((r) => [r.question_id as string, r]));
 
@@ -74,7 +74,7 @@ export async function finalizeMockAttempt(attemptId: string, userId: string, opt
   for (const item of items) {
     const q = item.questions!;
     const rule = ruleFor(marking, q.qtype);
-    const key = keys.get(q.id);
+    const key = keys.get(q.id)?.key;
     const saved = respById.get(q.id);
     const response = normaliseResponse(q.qtype, saved?.response);
     const ev = key ? evaluate(q.qtype, key, response, rule) : { attempted: false, isCorrect: null, partial: false, marks: 0 };

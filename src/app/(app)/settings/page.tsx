@@ -9,11 +9,14 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/misc";
 import { requireStudent } from "@/lib/auth";
 import { formatDate } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Profile & Settings" };
 
 export default async function SettingsPage() {
   const { user, profile } = await requireStudent();
+  const supabase = await createClient();
+  const { data: full } = await supabase.auth.getUser();
   return (
     <>
       <PageHeader eyebrow="Settings" title="Profile & preferences" />
@@ -27,7 +30,7 @@ export default async function SettingsPage() {
             <CardHeader><CardTitle>Account</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div className="flex justify-between gap-2"><span className="text-muted">Email</span><span className="truncate">{user.email}</span></div>
-              <div className="flex justify-between gap-2"><span className="text-muted">Member since</span><span>{formatDate(user.created_at)}</span></div>
+              <div className="flex justify-between gap-2"><span className="text-muted">Member since</span><span>{formatDate(full.user?.created_at)}</span></div>
               <div className="flex flex-wrap gap-2 pt-2">
                 <Link href="/forgot-password" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] hover:bg-surface-2"><KeyRound className="h-4 w-4" /> Change password</Link>
                 <form action={signOutAction}><Button type="submit" variant="ghost" size="sm"><LogOut className="h-4 w-4" /> Log out</Button></form>

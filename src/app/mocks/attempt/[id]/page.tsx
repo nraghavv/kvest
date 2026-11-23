@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { finalizeMockAttempt, GRACE_SECONDS } from "@/lib/mock-engine";
 import { loadClientQuestions, renderQuestion } from "@/lib/questions";
+import { getRenderedQuestions } from "@/lib/question-cache";
 import type { MarkingScheme, StudentResponse } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Mock test in progress" };
@@ -38,8 +39,13 @@ export default async function AttemptPage({ params }: { params: Promise<{ id: st
   ]);
   const order = (mtq ?? []).map((r) => r.question_id as string);
   const sectionOf = new Map((mtq ?? []).map((r) => [r.question_id as string, (r.section as string) ?? ""]));
-  const questions = await loadClientQuestions(admin, order);
-  const examQuestions: ExamQuestion[] = questions.map((q) => ({ ...renderQuestion(q), section: sectionOf.get(q.id) ?? "" }));
+  // Published questions come from the shared render cache; anything unpublished mid-test is loaded directly.
+  const cached = await getRenderedQuestions(order);
+  const have = new Set(cached.map((q) => q.id));
+  const missing = order.filter((id) => !have.has(id));
+  const extra = missing.length ? (await loadClientQuestions(admin, missing)).map(renderQuestion) : [];
+  const byId = new Map([...cached, ...extra].map((q) => [q.id, q]));
+  const examQuestions: ExamQuestion[] = order.filter((id) => byId.has(id)).map((id) => ({ ...byId.get(id)!, section: sectionOf.get(id) ?? "" }));
   const initial = Object.fromEntries(
     (responses ?? []).map((r) => [
       r.question_id as string,

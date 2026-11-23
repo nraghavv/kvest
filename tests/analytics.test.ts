@@ -1,24 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { chapterImprovement, currentStreak, detectWeaknesses, longestStreak, summarise, type AttemptRow } from "@/lib/analytics";
+import { chapterImprovement, currentStreak, detectWeaknesses, longestStreak, summarise, weeklyTrend, type RecentRow, type StatRow } from "@/lib/analytics";
 
-function row(i: number, ok: boolean | null, chapter = "c1", q = `q${i}`, time = 60): AttemptRow {
-  return {
-    question_id: q,
-    is_correct: ok,
-    time_spent_sec: time,
-    created_at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
-    difficulty: "easy",
-    subject: "Physics",
-    chapter_id: chapter,
-    chapter: chapter === "c1" ? "Rotational Motion" : "Optics",
-    source: "practice",
-  };
-}
+const stat = (chapter_id: string, chapter: string, attempted: number, correct: number, extra: Partial<StatRow> = {}): StatRow => ({
+  chapter_id, chapter, subject: "Physics", difficulty: "easy", attempted, correct, unattempted: 0, time_sum: attempted * 60, ...extra,
+});
+const recent = (chapter_id: string, ok: boolean, i: number): RecentRow => ({
+  question_id: `q${i}`, chapter_id, is_correct: ok, created_at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+});
 
 describe("analytics", () => {
-  it("summarises accuracy excluding unattempted", () => {
-    const s = summarise([row(1, true), row(2, false), row(3, null)]);
-    expect(s).toMatchObject({ attempted: 2, correct: 1, incorrect: 1, unattempted: 1, accuracy: 50 });
+  it("summarises aggregate rows", () => {
+    const s = summarise([stat("c1", "A", 4, 2, { unattempted: 3 }), stat("c2", "B", 6, 5, { difficulty: "hard" })]);
+    expect(s).toMatchObject({ attempted: 10, correct: 7, incorrect: 3, unattempted: 3, accuracy: 70, avgTime: 60 });
   });
 
   it("streaks", () => {
@@ -28,19 +21,25 @@ describe("analytics", () => {
     expect(longestStreak(["2026-01-01", "2026-01-02", "2026-01-05"])).toBe(2);
   });
 
+  it("weekly trend from daily activity", () => {
+    const t = weeklyTrend([{ day: "2026-01-05", attempted: 10, correct: 5 }, { day: "2026-01-06", attempted: 10, correct: 10 }, { day: "2026-01-12", attempted: 4, correct: 1 }]);
+    expect(t).toHaveLength(2);
+    expect(t[0]).toMatchObject({ attempted: 20, accuracy: 75 });
+  });
+
   it("detects weak chapters deterministically", () => {
-    const rows = [row(1, false, "c1", "qa"), row(2, false, "c1", "qa"), row(3, true, "c1"), row(4, false, "c1"), row(5, true, "c2"), row(6, true, "c2"), row(7, true, "c2")];
-    const w = detectWeaknesses(rows);
+    const rows = [stat("c1", "Rotational Motion", 4, 1), stat("c2", "Optics", 3, 3)];
+    const w = detectWeaknesses(rows, new Map([["c1", 1]]), [recent("c1", false, 1), recent("c1", false, 2), recent("c1", false, 3)]);
     expect(w).toHaveLength(1);
-    expect(w[0].chapter).toBe("Rotational Motion");
-    expect(w[0].accuracy).toBe(25);
-    expect(w[0].repeatedWrong).toBe(1);
+    expect(w[0]).toMatchObject({ chapter: "Rotational Motion", accuracy: 25, repeatedWrong: 1 });
+    expect(w[0].reasons.some((r) => r.includes("last 3"))).toBe(true);
     expect(w[0].suggestion).toContain("Rotational Motion is 25%");
   });
 
   it("compares first and latest windows only when comparable", () => {
-    const rows = [...Array.from({ length: 5 }, (_, i) => row(i, false)), ...Array.from({ length: 5 }, (_, i) => row(10 + i, true))];
-    expect(chapterImprovement(rows)[0]).toMatchObject({ first: 0, latest: 100, change: 100 });
-    expect(chapterImprovement(rows.slice(0, 6))).toHaveLength(0);
+    const rows = [stat("c1", "Optics", 10, 5)];
+    const latest = Array.from({ length: 5 }, (_, i) => recent("c1", true, 10 + i));
+    expect(chapterImprovement(rows, [{ chapter_id: "c1", n: 5, correct: 0 }], latest)[0]).toMatchObject({ first: 0, latest: 100, change: 100 });
+    expect(chapterImprovement([stat("c1", "Optics", 6, 3)], [{ chapter_id: "c1", n: 5, correct: 0 }], latest)).toHaveLength(0);
   });
 });

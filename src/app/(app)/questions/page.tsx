@@ -10,9 +10,9 @@ import { Field, Input, Select } from "@/components/ui/form";
 import { Badge, EmptyState, PageHeader, difficultyTone } from "@/components/ui/misc";
 import { requireStudent } from "@/lib/auth";
 import { EXAMS, examFamily, isExamCode, qtypeLabel } from "@/lib/exams";
-import { renderMath } from "@/lib/render-math";
+import { getRenderedQuestions } from "@/lib/question-cache";
 import { createClient } from "@/lib/supabase/server";
-import { loadSyllabus } from "@/lib/syllabus";
+import { getSyllabus } from "@/lib/question-cache";
 
 export const metadata: Metadata = { title: "Question Bank" };
 const PAGE = 20;
@@ -27,11 +27,11 @@ export default async function QuestionBankPage({ searchParams }: { searchParams:
   const exam = isExamCode(sp.exam) ? sp.exam : profile.target_exam!;
   const family = examFamily(exam);
   const page = Math.max(1, Number(sp.page) || 1);
-  const syllabus = await loadSyllabus(supabase, family);
+  const syllabus = await getSyllabus(family);
 
   let query = supabase
     .from("questions")
-    .select("id, code, statement, difficulty, qtype, is_sample, year, subjects(name), chapters(name), topics(name)", { count: "exact" })
+    .select("id, code, difficulty, qtype, is_sample, year, subjects(name), chapters(name), topics(name)", { count: "exact" })
     .eq("status", "published")
     .contains("exams", [exam])
     .order("code", { ascending: true })
@@ -51,10 +51,12 @@ export default async function QuestionBankPage({ searchParams }: { searchParams:
   const rows = (data ?? []) as unknown as Row[];
   const ids = rows.map((r) => r.id);
 
-  const [{ data: attempts }, { data: bms }] = await Promise.all([
+  const [{ data: attempts }, { data: bms }, rendered] = await Promise.all([
     ids.length ? supabase.from("practice_attempts").select("question_id, is_correct, created_at").eq("user_id", user.id).in("question_id", ids).not("is_correct", "is", null).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
     ids.length ? supabase.from("bookmarks").select("question_id").eq("user_id", user.id).in("question_id", ids) : Promise.resolve({ data: [] }),
+    getRenderedQuestions(ids),
   ]);
+  const htmlOf = new Map(rendered.map((q) => [q.id, q.statementHtml]));
   const lastResult = new Map<string, boolean>();
   for (const a of (attempts ?? []) as { question_id: string; is_correct: boolean }[]) if (!lastResult.has(a.question_id)) lastResult.set(a.question_id, a.is_correct);
   const bookmarked = new Set(((bms ?? []) as { question_id: string }[]).map((b) => b.question_id));
@@ -128,7 +130,7 @@ export default async function QuestionBankPage({ searchParams }: { searchParams:
                       {r.is_sample ? <Badge tone="warning">Sample</Badge> : null}
                       <span className="text-xs text-muted">{r.chapters?.name}{r.topics ? ` · ${r.topics.name}` : ""}</span>
                     </div>
-                    <Html html={renderMath(r.statement)} className="mt-1.5 line-clamp-2 text-sm text-fg/90" />
+                    <Html html={htmlOf.get(r.id) ?? ""} className="mt-1.5 line-clamp-2 text-sm text-fg/90" />
                   </Link>
                   <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
                     {bookmarked.has(r.id) ? <BookmarkCheck className="h-4 w-4 text-primary dark:text-accent" aria-label="Bookmarked" /> : null}

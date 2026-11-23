@@ -20,10 +20,12 @@ import {
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LinkButton } from "@/components/ui/button";
-import { getUser } from "@/lib/auth";
 
-export default async function LandingPage() {
-  const user = await getUser();
+// Fully static: served from the CDN with no server work per visit.
+export const dynamic = "force-static";
+
+export default function LandingPage() {
+  const user = null as null | { id: string };
   return (
     <div className="relative overflow-x-hidden">
       <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/80 backdrop-blur-md">

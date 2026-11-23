@@ -6,5 +6,19 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  // Only app and auth routes need a session check; the landing page and assets stay static.
+  matcher: [
+    "/dashboard/:path*",
+    "/questions/:path*",
+    "/practice/:path*",
+    "/mocks/:path*",
+    "/analytics/:path*",
+    "/mistakes/:path*",
+    "/settings/:path*",
+    "/admin/:path*",
+    "/onboarding",
+    "/login",
+    "/signup",
+    "/reset-password",
+  ],
 };

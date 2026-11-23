@@ -22,7 +22,7 @@ import {
 } from "@/lib/analytics";
 import { mistakeLabel } from "@/lib/exams";
 import { createClient } from "@/lib/supabase/server";
-import { loadAttemptRows, loadDailyActivity, loadSubmittedMocks } from "@/lib/student-data";
+import { loadDailyActivity, loadFirsts, loadRecent, loadRepeatedMistakes, loadStats, loadSubmittedMocks } from "@/lib/student-data";
 import { formatDate } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Analytics" };
@@ -30,14 +30,17 @@ export const metadata: Metadata = { title: "Analytics" };
 export default async function AnalyticsPage() {
   const { user, profile } = await requireStudent();
   const supabase = await createClient();
-  const [rows, daily, mocks, { data: mistakes }] = await Promise.all([
-    loadAttemptRows(supabase, user.id),
-    loadDailyActivity(supabase, user.id),
+  const [rows, daily, mocks, { data: mistakes }, firsts, recent, repeated] = await Promise.all([
+    loadStats(supabase, user.id),
+    loadDailyActivity(supabase, user.id, 120),
     loadSubmittedMocks(supabase, user.id, 30),
-    supabase.from("mistake_book").select("category, retry_correct, revised").eq("user_id", user.id),
+    supabase.from("mistake_book").select("category, retry_correct, revised").eq("user_id", user.id).limit(5000),
+    loadFirsts(supabase, user.id),
+    loadRecent(supabase, user.id, 250),
+    loadRepeatedMistakes(supabase, user.id),
   ]);
 
-  if (!rows.length && !mocks.length) {
+  if (!rows.some((r) => r.attempted || r.unattempted) && !mocks.length) {
     return (
       <>
         <PageHeader eyebrow="Analytics" title="Your performance" />
@@ -55,11 +58,11 @@ export default async function AnalyticsPage() {
   const subjects = bySubject(rows);
   const chapters = byChapter(rows);
   const difficulty = byDifficulty(rows);
-  const trend = weeklyTrend(rows);
+  const trend = weeklyTrend(daily);
   const activity = activitySeries(daily, 14);
   const activeDays = daily.filter((d) => d.attempted > 0).map((d) => d.day);
-  const weak = detectWeaknesses(rows);
-  const improvement = chapterImprovement(rows);
+  const weak = detectWeaknesses(rows, repeated, recent);
+  const improvement = chapterImprovement(rows, firsts, recent);
   const mockSeries = [...mocks]
     .reverse()
     .map((m) => ({ label: formatDate(m.submitted_at, { day: "numeric", month: "short" }), percent: m.max_score ? Math.round((Number(m.score) / Number(m.max_score)) * 1000) / 10 : 0, title: m.mock_tests?.title }));
@@ -131,7 +134,7 @@ export default async function AnalyticsPage() {
           <div><CardTitle>Practice consistency</CardTitle><CardDescription>Questions per day, last 14 days</CardDescription></div>
           <div className="flex gap-2">
             <Badge tone="warning"><Flame className="h-3 w-3" /> {currentStreak(activeDays)}-day streak</Badge>
-            <Badge>Best {longestStreak(activeDays)} days</Badge>
+            <Badge>Best {longestStreak(activeDays)} days (4 months)</Badge>
             <Badge>{activeIn30}/30 active days</Badge>
           </div>
         </CardHeader>

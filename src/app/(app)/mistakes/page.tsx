@@ -13,28 +13,29 @@ import { Badge, EmptyState, PageHeader, difficultyTone } from "@/components/ui/m
 import { requireStudent } from "@/lib/auth";
 import { detectWeaknesses } from "@/lib/analytics";
 import { MISTAKE_CATEGORIES, examFamily } from "@/lib/exams";
-import { renderMath } from "@/lib/render-math";
 import { createClient } from "@/lib/supabase/server";
-import { loadAttemptRows } from "@/lib/student-data";
-import { loadSyllabus } from "@/lib/syllabus";
+import { loadRecent, loadRepeatedMistakes, loadStats } from "@/lib/student-data";
+import { getRenderedQuestions, getSyllabus } from "@/lib/question-cache";
 import { cn, formatDate } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Mistake Book" };
 const UUID = /^[0-9a-f-]{36}$/i;
+const PAGE = 25;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-type SP = { tab?: string; subjectId?: string; chapterId?: string; topicId?: string; category?: string; status?: string; from?: string; to?: string };
+type SP = { page?: string; tab?: string; subjectId?: string; chapterId?: string; topicId?: string; category?: string; status?: string; from?: string; to?: string };
 
 type QInfo = { id: string; code: string; statement: string; difficulty: string; subject_id: string; chapter_id: string; topic_id: string | null; subjects: { name: string } | null; chapters: { name: string } | null; topics: { name: string } | null };
 
 export default async function MistakesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const tab = sp.tab === "bookmarks" ? "bookmarks" : "mistakes";
+  const page = Math.max(1, Number(sp.page) || 1);
   const { user, profile } = await requireStudent();
   const supabase = await createClient();
-  const syllabus = await loadSyllabus(supabase, examFamily(profile.target_exam));
+  const syllabus = await getSyllabus(examFamily(profile.target_exam));
 
-  const qSelect = "id, code, statement, difficulty, subject_id, chapter_id, topic_id, subjects(name), chapters(name), topics(name)";
+  const qSelect = "id, code, difficulty, subject_id, chapter_id, topic_id, subjects(name), chapters(name), topics(name)";
 
   // Mistakes
   let mq = supabase
@@ -42,7 +43,7 @@ export default async function MistakesPage({ searchParams }: { searchParams: Pro
     .select(`question_id, wrong_count, first_wrong_at, last_wrong_at, category, note, revised, retry_correct, questions!inner(${qSelect})`)
     .eq("user_id", user.id)
     .order("last_wrong_at", { ascending: false })
-    .limit(200);
+    .range((page - 1) * PAGE, page * PAGE);
   if (sp.subjectId && UUID.test(sp.subjectId)) mq = mq.eq("questions.subject_id", sp.subjectId);
   if (sp.chapterId && UUID.test(sp.chapterId)) mq = mq.eq("questions.chapter_id", sp.chapterId);
   if (sp.topicId && UUID.test(sp.topicId)) mq = mq.eq("questions.topic_id", sp.topicId);
@@ -54,16 +55,24 @@ export default async function MistakesPage({ searchParams }: { searchParams: Pro
   if (sp.from && DATE.test(sp.from)) mq = mq.gte("last_wrong_at", `${sp.from}T00:00:00+05:30`);
   if (sp.to && DATE.test(sp.to)) mq = mq.lte("last_wrong_at", `${sp.to}T23:59:59+05:30`);
 
-  const [{ data: mistakes, error }, { data: bookmarks }, { count: totalMistakes }, rows] = await Promise.all([
+  const [{ data: mistakes, error }, { data: bookmarks }, { count: totalMistakes }, statRows, recentRows, repeated] = await Promise.all([
     tab === "mistakes" ? mq : Promise.resolve({ data: [], error: null }),
     tab === "bookmarks"
-      ? supabase.from("bookmarks").select(`question_id, created_at, questions!inner(${qSelect})`).eq("user_id", user.id).order("created_at", { ascending: false }).limit(200)
+      ? supabase.from("bookmarks").select(`question_id, created_at, questions!inner(${qSelect})`).eq("user_id", user.id).order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE)
       : Promise.resolve({ data: [] }),
     supabase.from("mistake_book").select("question_id", { count: "exact", head: true }).eq("user_id", user.id),
-    loadAttemptRows(supabase, user.id, 1500),
+    loadStats(supabase, user.id),
+    loadRecent(supabase, user.id, 100),
+    loadRepeatedMistakes(supabase, user.id),
   ]);
-  const weak = detectWeaknesses(rows).slice(0, 5);
+  const weak = detectWeaknesses(statRows, repeated, recentRows).slice(0, 5);
 
+  const mistakeRows = ((mistakes ?? []) as unknown[]).slice(0, PAGE);
+  const bookmarkRows = ((bookmarks ?? []) as unknown[]).slice(0, PAGE);
+  const hasMore = ((tab === "mistakes" ? mistakes : bookmarks) ?? []).length > PAGE;
+  const visibleIds = (tab === "mistakes" ? (mistakeRows as { question_id: string }[]) : (bookmarkRows as { question_id: string }[])).map((r) => r.question_id);
+  const htmlOf = new Map((await getRenderedQuestions(visibleIds)).map((q) => [q.id, q.statementHtml]));
+  const pageLink = (p: number) => `/mistakes?${new URLSearchParams(Object.entries({ ...sp, page: String(p) }).filter(([, v]) => v) as [string, string][])}`;
   type M = { question_id: string; wrong_count: number; last_wrong_at: string; category: string | null; note: string | null; revised: boolean; retry_correct: boolean | null; questions: QInfo };
   type B = { question_id: string; created_at: string; questions: QInfo };
 
@@ -114,9 +123,9 @@ export default async function MistakesPage({ searchParams }: { searchParams: Pro
                 </div>
               </form>
               {error ? <p className="mb-3 text-sm text-danger">{error.message}</p> : null}
-              {(mistakes as unknown as M[])?.length ? (
+              {(mistakeRows as M[])?.length ? (
                 <ul className="space-y-3">
-                  {(mistakes as unknown as M[]).map((m) => (
+                  {(mistakeRows as M[]).map((m) => (
                     <li key={m.question_id} className="rounded-2xl border border-line bg-surface p-4">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-[11px] text-subtle">{m.questions.code}</span>
@@ -126,7 +135,7 @@ export default async function MistakesPage({ searchParams }: { searchParams: Pro
                         <span className="ml-auto text-xs text-muted">Wrong {m.wrong_count}× · last {formatDate(m.last_wrong_at, { day: "numeric", month: "short" })}</span>
                       </div>
                       <Link href={`/questions/${m.question_id}`} className="mt-2 block hover:opacity-90">
-                        <Html html={renderMath(m.questions.statement)} className="line-clamp-3 text-sm" />
+                        <Html html={htmlOf.get(m.question_id) ?? ""} className="line-clamp-3 text-sm" />
                       </Link>
                       <div className="mt-3 border-t border-line pt-3">
                         <MistakeControls questionId={m.question_id} category={m.category} revised={m.revised} note={m.note} />
@@ -141,9 +150,9 @@ export default async function MistakesPage({ searchParams }: { searchParams: Pro
                 <EmptyState icon={<NotebookPen className="h-5 w-5" />} title={totalMistakes ? "No mistakes match these filters" : "Your mistake book is empty"} description={totalMistakes ? "Try clearing a filter." : "Wrong answers from practice and mocks will collect here automatically."} />
               )}
             </>
-          ) : (bookmarks as unknown as B[])?.length ? (
+          ) : (bookmarkRows as B[])?.length ? (
             <ul className="space-y-3">
-              {(bookmarks as unknown as B[]).map((b) => (
+              {(bookmarkRows as B[]).map((b) => (
                 <li key={b.question_id} className="rounded-2xl border border-line bg-surface p-4">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-mono text-[11px] text-subtle">{b.questions.code}</span>
@@ -152,7 +161,7 @@ export default async function MistakesPage({ searchParams }: { searchParams: Pro
                     <span className="ml-auto"><RemoveBookmarkButton questionId={b.question_id} /></span>
                   </div>
                   <Link href={`/questions/${b.question_id}`} className="mt-2 block hover:opacity-90">
-                    <Html html={renderMath(b.questions.statement)} className="line-clamp-3 text-sm" />
+                    <Html html={htmlOf.get(b.question_id) ?? ""} className="line-clamp-3 text-sm" />
                   </Link>
                 </li>
               ))}
@@ -160,6 +169,13 @@ export default async function MistakesPage({ searchParams }: { searchParams: Pro
           ) : (
             <EmptyState icon={<BookMarked className="h-5 w-5" />} title="No bookmarks yet" description="Tap the bookmark icon on any question to save it here." />
           )}
+          {page > 1 || hasMore ? (
+            <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Pagination">
+              {page > 1 ? <Link className={buttonClass("secondary", "sm")} href={pageLink(page - 1)}>Previous</Link> : <span />}
+              <span className="text-muted">Page {page}</span>
+              {hasMore ? <Link className={buttonClass("secondary", "sm")} href={pageLink(page + 1)}>Next</Link> : <span />}
+            </nav>
+          ) : null}
         </div>
 
         <aside className="space-y-4">

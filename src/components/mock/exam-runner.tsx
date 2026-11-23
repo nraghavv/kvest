@@ -207,10 +207,11 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
 
   // Periodic autosave + reconnect handling
   useEffect(() => {
+    // Only talk to the server when something actually changed (answers, flags).
+    // Time per question rides along with those saves and with the final submit.
     const t = setInterval(() => {
-      if (q) dirty.current.add(q.id);
-      flush();
-    }, 20000);
+      if (dirty.current.size) flush();
+    }, 15000);
     const online = () => flush();
     const hide = () => {
       if (document.visibilityState === "hidden") {

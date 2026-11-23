@@ -6,10 +6,10 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/auth";
-import { loadAnswerKeys, loadSolutions, lockedQuestionIds } from "@/lib/questions";
+import { lockedQuestionIds } from "@/lib/questions";
+import { getKeys, getRenderedQuestions } from "@/lib/question-cache";
 import { evaluate, formatAnswer, normaliseResponse, questionRule } from "@/lib/scoring";
 import { shuffle } from "@/lib/utils";
-import { renderMath } from "@/lib/render-math";
 import type { QType } from "@/lib/types";
 
 export type PracticeState = { error?: string } | undefined;
@@ -39,36 +39,22 @@ function str(fd: FormData, k: string) {
   return typeof v === "string" && v !== "" ? v : undefined;
 }
 
-/** Pick question ids for a practice configuration (published only, via RLS). */
-async function pickQuestions(userId: string, cfg: z.infer<typeof configSchema>, chapterIds?: string[]) {
+/** Pick question ids for a practice configuration — done inside Postgres (RLS applies). */
+async function pickQuestions(_userId: string, cfg: z.infer<typeof configSchema>, chapterIds?: string[]) {
   const supabase = await createClient();
-  let q = supabase.from("questions").select("id").eq("status", "published").contains("exams", [cfg.exam]).limit(1500);
-  if (cfg.subjectId) q = q.eq("subject_id", cfg.subjectId);
-  if (cfg.chapterId) q = q.eq("chapter_id", cfg.chapterId);
-  if (cfg.topicId) q = q.eq("topic_id", cfg.topicId);
-  if (chapterIds?.length) q = q.in("chapter_id", chapterIds);
-  if (cfg.difficulty !== "all") q = q.eq("difficulty", cfg.difficulty);
-  if (cfg.qtype !== "all") q = q.eq("qtype", cfg.qtype);
-  const { data, error } = await q;
+  const { data, error } = await supabase.rpc("pick_practice_questions", {
+    p_exam: cfg.exam,
+    p_count: cfg.count,
+    p_subject: cfg.subjectId ?? null,
+    p_chapter: cfg.chapterId ?? null,
+    p_topic: cfg.topicId ?? null,
+    p_difficulty: cfg.difficulty === "all" ? null : cfg.difficulty,
+    p_qtype: cfg.qtype === "all" ? null : cfg.qtype,
+    p_pool: cfg.pool,
+    p_chapters: chapterIds?.length ? chapterIds : null,
+  });
   if (error) throw new Error(error.message);
-  let ids = (data ?? []).map((r) => r.id as string);
-
-  if (cfg.pool !== "all" && ids.length) {
-    if (cfg.pool === "attempted" || cfg.pool === "unattempted") {
-      const { data: att } = await supabase.from("practice_attempts").select("question_id").eq("user_id", userId).not("is_correct", "is", null).limit(10000);
-      const seen = new Set((att ?? []).map((r) => r.question_id as string));
-      ids = ids.filter((id) => (cfg.pool === "attempted" ? seen.has(id) : !seen.has(id)));
-    } else if (cfg.pool === "incorrect") {
-      const { data: m } = await supabase.from("mistake_book").select("question_id").eq("user_id", userId);
-      const set = new Set((m ?? []).map((r) => r.question_id as string));
-      ids = ids.filter((id) => set.has(id));
-    } else if (cfg.pool === "bookmarked") {
-      const { data: b } = await supabase.from("bookmarks").select("question_id").eq("user_id", userId);
-      const set = new Set((b ?? []).map((r) => r.question_id as string));
-      ids = ids.filter((id) => set.has(id));
-    }
-  }
-  return shuffle(ids).slice(0, cfg.count);
+  return ((data ?? []) as unknown[]).map((r) => (typeof r === "string" ? r : (r as Record<string, string>).pick_practice_questions));
 }
 
 async function createSession(userId: string, mode: "practice" | "test", kind: string, title: string, config: object, ids: string[]) {
@@ -131,7 +117,7 @@ export async function createRevisionSessionAction(_: PracticeState, formData: Fo
     const { data } = await supabase.from("bookmarks").select("question_id").eq("user_id", user.id).limit(500);
     ids = (data ?? []).map((r) => r.question_id as string);
   } else if (source.data === "attempted") {
-    const { data } = await supabase.from("practice_attempts").select("question_id").eq("user_id", user.id).not("is_correct", "is", null).order("created_at", { ascending: false }).limit(1000);
+    const { data } = await supabase.from("practice_attempts").select("question_id").eq("user_id", user.id).not("is_correct", "is", null).order("created_at", { ascending: false }).limit(300);
     ids = [...new Set((data ?? []).map((r) => r.question_id as string))];
   } else {
     const chapterIds = String(formData.get("chapterIds") ?? "").split(",").filter((c) => uuid.safeParse(c).success);
@@ -191,21 +177,19 @@ export async function submitAnswerAction(input: z.infer<typeof answerSchema>): P
     source = session.kind === "revision" ? "revision" : "practice";
   }
 
-  const { data: q } = await supabase.from("questions").select("id, qtype, marks, negative_marks").eq("id", questionId).eq("status", "published").maybeSingle();
-  if (!q) return { ok: false, error: "Question not found" };
-  const locked = await lockedQuestionIds(user.id);
+  const [[published], locked, keys] = await Promise.all([getRenderedQuestions([questionId]), lockedQuestionIds(user.id), getKeys([questionId])]);
+  const cached = keys.get(questionId);
+  if (!published || !cached) return { ok: false, error: "Question not found" };
+  const q = { qtype: cached.qtype, marks: cached.marks, negative_marks: cached.negative };
   if (locked.has(questionId)) return { ok: false, error: "This question is part of a mock test you are taking. Finish the mock first." };
 
   const qtype = q.qtype as QType;
   const response = normaliseResponse(qtype, parsed.data.response);
-  const keys = await loadAnswerKeys([questionId]);
-  const key = keys.get(questionId);
-  if (!key) return { ok: false, error: "Answer key missing for this question" };
+  const key = cached.key;
   const result = evaluate(qtype, key, response, questionRule(q.marks, q.negative_marks, qtype));
   if (!result.attempted) return { ok: false, error: "Choose an answer first" };
 
   const admin = createAdminClient();
-  const { count } = await admin.from("practice_attempts").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("question_id", questionId);
   const { error } = await admin.from("practice_attempts").insert({
     user_id: user.id,
     question_id: questionId,
@@ -215,7 +199,6 @@ export async function submitAnswerAction(input: z.infer<typeof answerSchema>): P
     is_correct: result.isCorrect,
     marks: result.marks,
     time_spent_sec: timeSpent,
-    attempt_no: (count ?? 0) + 1,
   });
   if (error) return { ok: false, error: error.message };
 
@@ -224,8 +207,6 @@ export async function submitAnswerAction(input: z.infer<typeof answerSchema>): P
     await admin.from("mistake_book").update({ revised: true, revised_at: new Date().toISOString() }).eq("user_id", user.id).eq("question_id", questionId);
   }
 
-  const solutions = await loadSolutions([questionId]);
-  if (sessionId) revalidatePath(`/practice/${sessionId}`);
   return {
     ok: true,
     isCorrect: result.isCorrect,
@@ -233,7 +214,7 @@ export async function submitAnswerAction(input: z.infer<typeof answerSchema>): P
     marks: result.marks,
     correctOptions: key.correct_options,
     correctText: formatAnswer(qtype, key),
-    solutionHtml: renderMath(solutions.get(questionId) ?? ""),
+    solutionHtml: cached.solutionHtml,
   };
 }
 
@@ -270,19 +251,16 @@ export async function submitTestSessionAction(input: z.infer<typeof testSubmitSc
   if (!claimed?.length) return { ok: true };
 
   const ids = session.question_ids as string[];
-  const { data: qs } = await admin.from("questions").select("id, qtype, marks, negative_marks").in("id", ids);
-  const keys = await loadAnswerKeys(ids);
+  const keys = await getKeys(ids);
+  const qs = ids.filter((id) => keys.has(id)).map((id) => ({ id, qtype: keys.get(id)!.qtype, marks: keys.get(id)!.marks, negative_marks: keys.get(id)!.negative }));
   const byId = new Map(parsed.data.answers.map((a) => [a.questionId, a]));
   const rows = [];
   let score = 0;
   let max = 0;
-  const { data: prior } = await admin.from("practice_attempts").select("question_id").eq("user_id", user.id).in("question_id", ids);
-  const priorCount = new Map<string, number>();
-  for (const p of prior ?? []) priorCount.set(p.question_id as string, (priorCount.get(p.question_id as string) ?? 0) + 1);
 
   for (const q of qs ?? []) {
     const qtype = q.qtype as QType;
-    const key = keys.get(q.id as string);
+    const key = keys.get(q.id)?.key;
     max += Number(q.marks);
     const ans = byId.get(q.id as string);
     if (!key || !ans) continue;
@@ -299,7 +277,6 @@ export async function submitTestSessionAction(input: z.infer<typeof testSubmitSc
       is_correct: r.isCorrect,
       marks: r.marks,
       time_spent_sec: ans.timeSpent,
-      attempt_no: (priorCount.get(q.id as string) ?? 0) + 1,
     });
   }
   if (rows.length) {
@@ -307,7 +284,6 @@ export async function submitTestSessionAction(input: z.infer<typeof testSubmitSc
     if (error) return { ok: false, error: error.message };
   }
   await admin.from("practice_sessions").update({ score, max_score: max }).eq("id", session.id);
-  revalidatePath(`/practice/${session.id}`);
   return { ok: true };
 }
 
@@ -315,18 +291,15 @@ export async function submitTestSessionAction(input: z.infer<typeof testSubmitSc
 export async function revealSolutionAction(questionId: string): Promise<{ ok: boolean; error?: string; solutionHtml?: string; correctText?: string; correctOptions?: string[] }> {
   const user = await requireUser();
   if (!uuid.safeParse(questionId).success) return { ok: false, error: "Invalid question" };
-  const supabase = await createClient();
-  const { data: q } = await supabase.from("questions").select("id, qtype").eq("id", questionId).eq("status", "published").maybeSingle();
-  if (!q) return { ok: false, error: "Question not found" };
-  const locked = await lockedQuestionIds(user.id);
+  const [[published], locked, keys] = await Promise.all([getRenderedQuestions([questionId]), lockedQuestionIds(user.id), getKeys([questionId])]);
+  const cached = keys.get(questionId);
+  if (!published || !cached) return { ok: false, error: "Question not found" };
   if (locked.has(questionId)) return { ok: false, error: "Finish your ongoing mock test to see this solution." };
-  const [keys, sols] = await Promise.all([loadAnswerKeys([questionId]), loadSolutions([questionId])]);
-  const key = keys.get(questionId);
   return {
     ok: true,
-    solutionHtml: renderMath(sols.get(questionId) ?? ""),
-    correctText: key ? formatAnswer(q.qtype as QType, key) : "",
-    correctOptions: key?.correct_options ?? [],
+    solutionHtml: cached.solutionHtml,
+    correctText: formatAnswer(cached.qtype, cached.key),
+    correctOptions: cached.key.correct_options,
   };
 }
 

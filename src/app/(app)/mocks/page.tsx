@@ -11,7 +11,7 @@ import { requireStudent } from "@/lib/auth";
 import { EXAMS, examFamily, examLabel, isExamCode } from "@/lib/exams";
 import { finalizeExpiredAttempts } from "@/lib/mock-engine";
 import { createClient } from "@/lib/supabase/server";
-import { loadSyllabus } from "@/lib/syllabus";
+import { getSyllabus } from "@/lib/question-cache";
 import { formatDateTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Mock Tests" };
@@ -31,7 +31,7 @@ export default async function MocksPage({ searchParams }: { searchParams: Promis
     supabase.from("mock_tests").select("id, title, exam, kind, duration_minutes, created_at, mock_test_questions(count)").eq("owner_id", user.id).order("created_at", { ascending: false }).limit(6),
     supabase.from("mock_attempts").select("id, deadline_at, mock_tests(title)").eq("user_id", user.id).eq("status", "in_progress"),
     supabase.from("mock_attempts").select("id, score, max_score, submitted_at, mock_tests(title, kind)").eq("user_id", user.id).eq("status", "submitted").order("submitted_at", { ascending: false }).limit(6),
-    loadSyllabus(supabase, family),
+    getSyllabus(family),
   ]);
 
   type M = { id: string; title: string; exam: string; kind: string; duration_minutes: number; description?: string | null; mock_test_questions: { count: number }[] };

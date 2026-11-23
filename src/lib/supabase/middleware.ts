@@ -30,9 +30,9 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Verifies the JWT (locally with asymmetric keys) and refreshes the session cookie if needed.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? data.claims : null;
 
   if (!user && isProtected) {
     const login = new URL("/login", request.url);

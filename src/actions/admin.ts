@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { shuffle } from "@/lib/utils";
+import { invalidateQuestion, invalidateSyllabus } from "@/lib/question-cache";
 
 // All mutations here run with the service role, but only after requireAdmin()
 // has verified the caller holds a content role. They touch question content only.
@@ -109,6 +110,7 @@ export async function saveQuestionAction(payload: QuestionPayload): Promise<{ ok
   });
   if (aErr) return { ok: false, error: aErr.message };
   await admin.from("question_solutions").upsert({ question_id: id, body: q.solution, updated_at: new Date().toISOString() });
+  invalidateQuestion(id);
   revalidatePath("/admin/questions");
   return { ok: true, id };
 }
@@ -118,6 +120,7 @@ export async function setQuestionStatusAction(id: string, status: "draft" | "rev
   if (!uuid.safeParse(id).success || !["draft", "review", "published"].includes(status)) return { ok: false };
   const admin = createAdminClient();
   const { error } = await admin.from("questions").update({ status }).eq("id", id);
+  invalidateQuestion(id);
   revalidatePath("/admin/questions");
   return { ok: !error, error: error?.message };
 }
@@ -131,6 +134,7 @@ export async function deleteQuestionAction(id: string) {
     if (/foreign key|violates/i.test(error.message)) return { ok: false, error: "This question is used in a mock test. Unpublish it instead of deleting." };
     return { ok: false, error: error.message };
   }
+  invalidateQuestion(id);
   revalidatePath("/admin/questions");
   return { ok: true };
 }
@@ -176,6 +180,7 @@ export async function addSyllabusItemAction(_: AdminState, formData: FormData): 
     ({ error } = await admin.from("topics").insert({ chapter_id: parent, name, slug: slugify(name), sort_order: 99 }));
   } else return { error: "Unknown level" };
   if (error) return { error: /duplicate/i.test(error.message) ? "That name already exists here" : error.message };
+  invalidateSyllabus();
   revalidatePath("/admin/syllabus");
   return { message: `Added “${name}”.` };
 }
@@ -186,6 +191,8 @@ export async function renameSyllabusItemAction(level: "subject" | "chapter" | "t
   const table = level === "subject" ? "subjects" : level === "chapter" ? "chapters" : "topics";
   const admin = createAdminClient();
   const { error } = await admin.from(table).update({ name: name.trim().slice(0, 80) }).eq("id", id);
+  invalidateSyllabus();
+  invalidateQuestion();
   revalidatePath("/admin/syllabus");
   return { ok: !error, error: error?.message };
 }
@@ -196,6 +203,7 @@ export async function deleteSyllabusItemAction(level: "subject" | "chapter" | "t
   const table = level === "subject" ? "subjects" : level === "chapter" ? "chapters" : "topics";
   const admin = createAdminClient();
   const { error } = await admin.from(table).delete().eq("id", id);
+  invalidateSyllabus();
   revalidatePath("/admin/syllabus");
   if (error) return { ok: false, error: /foreign|violates/i.test(error.message) ? "Questions still use this item. Move or delete them first." : error.message };
   return { ok: true };

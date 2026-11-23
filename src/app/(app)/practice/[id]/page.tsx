@@ -3,8 +3,7 @@ import { notFound } from "next/navigation";
 import { Solver, type SolverResult } from "@/components/practice/solver";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { loadAnswerKeys, loadClientQuestions, loadSolutions, renderQuestion } from "@/lib/questions";
-import { renderMath } from "@/lib/render-math";
+import { getKeys, getRenderedQuestions } from "@/lib/question-cache";
 import { evaluate, formatAnswer, questionRule } from "@/lib/scoring";
 import type { StudentResponse } from "@/lib/types";
 
@@ -19,7 +18,7 @@ export default async function PracticeSessionPage({ params }: { params: Promise<
   if (!session) notFound();
 
   const ids = session.question_ids as string[];
-  const questions = await loadClientQuestions(supabase, ids);
+  const questions = await getRenderedQuestions(ids);
   const { data: attempts } = await supabase
     .from("practice_attempts")
     .select("question_id, response, is_correct, marks, created_at")
@@ -33,12 +32,13 @@ export default async function PracticeSessionPage({ params }: { params: Promise<
 
   const completedTest = session.mode === "test" && Boolean(session.completed_at);
   const needKeys = session.mode === "practice" ? [...latest.keys()] : completedTest ? ids : [];
-  const [keys, sols] = await Promise.all([loadAnswerKeys(needKeys), loadSolutions(needKeys)]);
+  const keys = await getKeys(needKeys);
 
   const initial: Record<string, { response: StudentResponse; result: SolverResult | null }> = {};
   for (const q of questions) {
     const a = latest.get(q.id);
-    const key = keys.get(q.id);
+    const cached = keys.get(q.id);
+    const key = cached?.key;
     let result: SolverResult | null = null;
     if (key && (a || completedTest)) {
       const ev = a ? evaluate(q.qtype, key, a.response, questionRule(q.marks, q.negative_marks, q.qtype)) : null;
@@ -48,7 +48,7 @@ export default async function PracticeSessionPage({ params }: { params: Promise<
         marks: a ? a.marks : 0,
         correctOptions: key.correct_options,
         correctText: formatAnswer(q.qtype, key),
-        solutionHtml: renderMath(sols.get(q.id) ?? ""),
+        solutionHtml: cached?.solutionHtml ?? "",
       };
     }
     initial[q.id] = { response: a?.response ?? {}, result };
@@ -79,7 +79,7 @@ export default async function PracticeSessionPage({ params }: { params: Promise<
           sessionId={id}
           mode={session.mode}
           title={session.title}
-          questions={questions.map(renderQuestion)}
+          questions={questions}
           initial={initial}
           completed={completedTest}
           bookmarked={(bm ?? []).map((b) => b.question_id as string)}
