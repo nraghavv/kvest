@@ -93,7 +93,7 @@ export default function ImportPage() {
                 </Field>
               </div>
             </SubmitForm>
-            <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(TEMPLATE)}`} download="kvest-questions-template.csv" className="mt-6 inline-flex items-center gap-2 text-sm text-primary hover:underline dark:text-accent">
+            <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(TEMPLATE)}`} download="kvest-questions-template.csv" className="mt-6 inline-flex items-center gap-2 text-sm link-dots text-inf-300">
               <Download className="h-4 w-4" /> Download template CSV
             </a>
           </CardContent>

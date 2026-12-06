@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { RequireAuth } from "@/lib/auth-context";
 
@@ -11,18 +10,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <RequireAuth admin onboarding={false}>
       <div className="min-h-dvh">
-        <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
-          <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-            <Logo href="/admin/" />
-            <span className="rounded-md bg-primary-soft px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-primary dark:text-accent">Content</span>
+        <header className="sticky top-0 z-30 border-b border-ink-600/60 bg-ink-950/90 backdrop-blur">
+          <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-4 px-4">
+            <Logo href="/admin/" compact />
+            <span className="chip border-inf/30 bg-inf/10 text-inf-300">Content</span>
             <AdminNav />
             <div className="ml-auto flex items-center gap-1">
-              <Link href="/dashboard/" className="hidden items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-fg sm:flex"><ArrowLeft className="h-4 w-4" /> Student app</Link>
-              <ThemeToggle />
+              <Link href="/dashboard/" className="btn btn-ghost hidden h-9 px-4 text-[13px] sm:inline-flex"><ArrowLeft className="h-4 w-4" /> Student app</Link>
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+        <main className="fade-up mx-auto max-w-[1280px] px-4 py-6 sm:px-6 sm:py-10">{children}</main>
       </div>
     </RequireAuth>
   );

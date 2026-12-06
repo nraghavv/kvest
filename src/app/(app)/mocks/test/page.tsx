@@ -59,7 +59,7 @@ function MockDetail() {
               <Badge className="capitalize">{mock.kind}</Badge>
               {mock.owner_id ? <Badge>Personal</Badge> : null}
             </div>
-            <h1 className="mt-3 text-2xl font-semibold tracking-tight">{mock.title}</h1>
+            <h1 className="h1 mt-3">{mock.title}</h1>
             {mock.description ? <p className="mt-1 text-sm text-muted">{mock.description}</p> : null}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">

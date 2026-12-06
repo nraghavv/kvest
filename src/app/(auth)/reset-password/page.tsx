@@ -9,7 +9,7 @@ export default function ResetPasswordPage() {
   const router = useRouter();
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Choose a new password</h1>
+      <h1 className="h1">Choose a new password</h1>
       <p className="mb-6 mt-1 text-sm text-muted">You&apos;ll stay signed in after updating it.</p>
       <SubmitForm
         onSubmit={async (fd) => {

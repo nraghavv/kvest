@@ -30,7 +30,7 @@ export default function SyllabusPage() {
         <div className="space-y-4">
           {(["jee", "neet"] as const).map((fam) => (
             <Card key={fam}><CardContent>
-              <p className="mb-3 font-mono text-xs uppercase tracking-wider text-primary dark:text-accent">{fam}</p>
+              <p className="mb-3 label text-inf-300">{fam}</p>
               <div className="space-y-4">
                 {syllabus.filter((s) => s.family === fam).map((s) => (
                   <div key={s.id}>

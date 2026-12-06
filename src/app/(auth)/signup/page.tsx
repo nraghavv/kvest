@@ -13,15 +13,15 @@ export default function SignupPage() {
   if (sent) {
     return (
       <>
-        <h1 className="text-2xl font-semibold tracking-tight">Check your inbox</h1>
+        <h1 className="h1">Check your inbox</h1>
         <p className="mt-2 text-sm text-muted">We sent a confirmation link. Open it on this device to finish creating your account.</p>
-        <p className="mt-6 text-sm"><Link href="/login" className="text-primary hover:underline dark:text-accent">Back to log in</Link></p>
+        <p className="mt-6 text-sm"><Link href="/login" className="link-dots text-inf-300">Back to log in</Link></p>
       </>
     );
   }
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Start your quest</h1>
+      <h1 className="h1">Start your quest</h1>
       <p className="mb-6 mt-1 text-sm text-muted">Free for every student. No card, no catch.</p>
       <SubmitForm
         onSubmit={async (fd) => {

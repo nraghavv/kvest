@@ -33,7 +33,7 @@ export function MistakeControls({ userId, questionId, category, revised, note, o
               setCat(next);
               run(update(userId, questionId, { category: next || null }));
             }}
-            className={cn("rounded-lg border px-2.5 py-1 text-xs transition-colors", cat === m.value ? "border-primary bg-primary-soft text-primary dark:text-accent" : "border-line text-muted hover:border-line-strong hover:text-fg")}
+            className={cn("rounded-lg border px-2.5 py-1 text-xs transition-colors", cat === m.value ? "border-primary bg-inf text-white" : "border-line text-muted hover:border-line-strong hover:text-fg")}
           >
             {m.label}
           </button>

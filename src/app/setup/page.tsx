@@ -8,7 +8,7 @@ export default function SetupPage() {
   return (
     <main className="mx-auto max-w-2xl px-5 py-16">
       <Logo />
-      <h1 className="mt-10 text-3xl font-semibold tracking-tight">Finish setting up Kvest</h1>
+      <h1 className="h1 mt-10">Finish setting up Kvest</h1>
       <p className="mt-2 text-muted">
         Kvest stores accounts and progress in Supabase (free plan). Connect a Supabase project to this deployment to turn on
         sign-up, practice and mock tests.

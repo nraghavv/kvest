@@ -62,7 +62,7 @@ function Mocks() {
         <div className="mb-6 space-y-2">
           {data.o.openMocks.map((a) => (
             <Link key={a.id} href={`/exam/?id=${a.id}`} className="flex items-center gap-3 rounded-2xl border border-primary/40 bg-primary-soft p-4 transition-colors hover:border-primary">
-              <PlayCircle className="h-5 w-5 text-primary dark:text-accent" />
+              <PlayCircle className="h-5 w-5 text-inf-300" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">Resume: {a.title}</p>
                 <p className="text-xs text-muted">Ends {formatDateTime(a.deadline)} — the clock keeps running.</p>

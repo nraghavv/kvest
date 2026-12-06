@@ -18,7 +18,7 @@ function LoginInner() {
   }, [ready, session, next, router]);
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
+      <h1 className="h1">Welcome back</h1>
       <p className="mb-6 mt-1 text-sm text-muted">Log in to continue your preparation.</p>
       {params.get("error") === "link" ? (
         <p className="mb-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">That link is invalid or has expired.</p>
@@ -40,7 +40,7 @@ function LoginInner() {
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <label htmlFor="password" className="text-[13px] font-medium">Password</label>
-              <Link href="/forgot-password" className="text-xs text-primary hover:underline dark:text-accent">Forgot password?</Link>
+              <Link href="/forgot-password" className="text-xs link-dots text-inf-300">Forgot password?</Link>
             </div>
             <Input id="password" name="password" type="password" autoComplete="current-password" required minLength={8} />
           </div>

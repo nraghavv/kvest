@@ -338,7 +338,7 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
           {sections.map((s) => {
             const active = idx >= s.first && idx < s.first + s.count;
             return (
-              <button key={s.name + s.first} onClick={() => setIdx(s.first)} className={cn("rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap", active ? "bg-primary-soft text-primary dark:text-accent" : "text-muted hover:bg-surface-2")}>
+              <button key={s.name + s.first} onClick={() => setIdx(s.first)} className={cn("rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap", active ? "bg-inf text-white" : "text-muted hover:bg-surface-2")}>
                 {s.name}
               </button>
             );

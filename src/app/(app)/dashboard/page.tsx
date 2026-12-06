@@ -48,10 +48,10 @@ function Dashboard() {
       {startError ? <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{startError}</p> : null}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-primary dark:text-accent">
+          <p className="label text-inf-300">
             {examLabel(exam)}{daysLeft !== null && daysLeft >= 0 ? ` · ${daysLeft} days to go` : ""}
           </p>
-          <h1 className="mt-1 text-[28px] font-semibold tracking-tight">{greeting()}, {profile.display_name.split(" ")[0]} 👋</h1>
+          <h1 className="h1 mt-2">{greeting()}, {profile.display_name.split(" ")[0]} 👋</h1>
           <p className="text-sm text-muted">
             {isNew ? "Let's set up your first session." : today?.attempted ? `${today.attempted} question${today.attempted === 1 ? "" : "s"} solved today. Keep going.` : "No questions yet today — a short session keeps the streak alive."}
           </p>
@@ -64,7 +64,7 @@ function Dashboard() {
 
       {o.openMocks.map((m) => (
         <Link key={m.id} href={`/exam/?id=${m.id}`} className="flex items-center gap-3 rounded-2xl border border-primary/40 bg-primary-soft p-4 hover:border-primary">
-          <PlayCircle className="h-5 w-5 text-primary dark:text-accent" />
+          <PlayCircle className="h-5 w-5 text-inf-300" />
           <span className="flex-1 text-sm font-semibold">Resume: {m.title}</span>
           <span className="text-xs text-muted">ends {formatDateTime(m.deadline)}</span>
         </Link>
@@ -87,10 +87,10 @@ function Dashboard() {
             ].map(({ icon: Icon, t, d, href, cta }, i) => (
               <div key={t} className={`p-5 ${i ? "border-t border-line md:border-l md:border-t-0" : ""}`}>
                 <span className="font-mono text-xs text-subtle">Step {i + 1}</span>
-                <Icon className="mt-3 h-5 w-5 text-primary dark:text-accent" />
+                <Icon className="mt-3 h-5 w-5 text-inf-300" />
                 <p className="mt-2 font-semibold">{t}</p>
                 <p className="text-sm text-muted">{d}</p>
-                <Link href={href} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline dark:text-accent">{cta} <ArrowRight className="h-3.5 w-3.5" /></Link>
+                <Link href={href} className="mt-3 inline-flex items-center gap-1 text-sm link-dots text-inf-300">{cta} <ArrowRight className="h-3.5 w-3.5" /></Link>
               </div>
             ))}
           </div>
@@ -100,7 +100,7 @@ function Dashboard() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary dark:text-accent" /> Recommended for you</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-inf-300" /> Recommended for you</CardTitle>
             <Link href="/analytics/" className="text-xs text-muted hover:text-fg">Why?</Link>
           </CardHeader>
           <CardContent className="space-y-3">

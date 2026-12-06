@@ -8,7 +8,7 @@ import { requestReset } from "@/lib/auth-actions";
 export default function ForgotPasswordPage() {
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Reset your password</h1>
+      <h1 className="h1">Reset your password</h1>
       <p className="mb-6 mt-1 text-sm text-muted">We&apos;ll email you a link to choose a new password.</p>
       <SubmitForm onSubmit={requestReset} submitLabel="Send reset link" pendingLabel="Sending…" size="lg" buttonClassName="mt-4 w-full">
         <Field label="Email" htmlFor="email">

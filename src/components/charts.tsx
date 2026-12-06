@@ -13,16 +13,17 @@ import {
   YAxis,
 } from "recharts";
 
-const VIOLET = "#8b5cf6";
-const LAVENDER = "#c4b5fd";
-const BLUE = "#60a5fa";
+// Quanta chart palette
+const VIOLET = "#5B7BFF"; // navy-400 (primary series)
+const LAVENDER = "#26305C"; // track
+const BLUE = "#F0465A"; // red (mock scores)
 
 const axis = { stroke: "currentColor", tick: { fill: "currentColor", fontSize: 11 }, tickLine: false, axisLine: false } as const;
 
 function TooltipBox({ active, payload, label, suffix = "" }: { active?: boolean; payload?: { name: string; value: number; color?: string }[]; label?: string; suffix?: string }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-line bg-surface px-3 py-2 text-xs text-fg shadow-lg">
+    <div className="rounded-xl border border-ink-500 bg-ink-850 px-3 py-2 text-xs text-fg shadow-lg">
       <p className="mb-1 font-medium">{label}</p>
       {payload.map((p) => (
         <p key={p.name} className="flex items-center gap-2 text-muted">
@@ -71,7 +72,7 @@ export function ScoreProgressChart({ data }: { data: { label: string; percent: n
 }
 
 export function AccuracyBarChart({ data, height = 240 }: { data: { label: string; accuracy: number; attempted: number }[]; height?: number }) {
-  const color = (v: number) => (v >= 70 ? "#22c55e" : v >= 45 ? "#eab308" : "#f97316");
+  const color = (v: number) => (v >= 70 ? "#34D399" : v >= 45 ? "#FBBF24" : "#F0465A");
   return (
     <Frame height={height}>
       <BarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>

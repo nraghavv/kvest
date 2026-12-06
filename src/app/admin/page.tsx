@@ -31,7 +31,7 @@ export default function AdminHome() {
           { href: "/admin/mocks/", icon: Timer, t: "Mocks & publishing", d: "Build mocks from PYQs, publish, rebuild site" },
         ].map(({ href, icon: Icon, t, d }) => (
           <Link key={href} href={href} className="rounded-2xl border border-line bg-surface p-4 hover:border-line-strong">
-            <Icon className="h-5 w-5 text-primary dark:text-accent" />
+            <Icon className="h-5 w-5 text-inf-300" />
             <p className="mt-3 font-medium">{t}</p>
             <p className="text-sm text-muted">{d}</p>
           </Link>

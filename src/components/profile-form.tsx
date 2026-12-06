@@ -64,7 +64,7 @@ export function ProfileForm({ profile, submitLabel, onSaved, markOnboarded }: { 
                   exam === value ? "border-primary bg-primary-soft ring-2 ring-primary/20" : "border-line bg-surface hover:border-line-strong"
                 )}
               >
-                <Icon className={cn("h-5 w-5", exam === value ? "text-primary dark:text-accent" : "text-muted")} />
+                <Icon className={cn("h-5 w-5", exam === value ? "text-inf-300" : "text-muted")} />
                 <p className="mt-2 text-sm font-medium">{label}</p>
                 <p className="text-xs text-muted">{desc}</p>
               </button>

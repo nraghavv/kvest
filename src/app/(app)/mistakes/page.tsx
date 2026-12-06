@@ -141,7 +141,7 @@ function Mistakes() {
                     {m ? (
                       <div className="mt-3 border-t border-line pt-3">
                         <MistakeControls userId={uid} questionId={id} category={m.category} revised={m.revised} note={m.note} onRemoved={reload} />
-                        <Link href={`/question/?id=${id}`} className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline dark:text-accent"><RotateCcw className="h-3 w-3" /> Retry & view solution</Link>
+                        <Link href={`/question/?id=${id}`} className="mt-2 inline-flex items-center gap-1 text-xs link-dots text-inf-300"><RotateCcw className="h-3 w-3" /> Retry & view solution</Link>
                       </div>
                     ) : null}
                   </li>

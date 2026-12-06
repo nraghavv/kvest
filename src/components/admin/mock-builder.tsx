@@ -354,7 +354,7 @@ export function MockBuilder({ bank, syllabus, templates, initial }: BuilderProps
                     </tbody>
                   </table>
                 </div>
-                <button type="button" className="mt-1 text-xs text-primary hover:underline dark:text-accent" onClick={() => setPlan(planFromTemplate())}>Reset to the {template?.name ?? "exam"} pattern</button>
+                <button type="button" className="mt-1 text-xs link-dots text-inf-300" onClick={() => setPlan(planFromTemplate())}>Reset to the {template?.name ?? "exam"} pattern</button>
               </div>
 
               <div>
@@ -435,7 +435,7 @@ export function MockBuilder({ bank, syllabus, templates, initial }: BuilderProps
               <div className="flex items-center justify-between text-xs text-muted">
                 <span>{filtered.length} matching</span>
                 {filtered.length ? (
-                  <button type="button" className="text-primary hover:underline dark:text-accent" onClick={() => setPicks([...picks, ...filtered.slice(0, shown).filter((q) => !picked.has(q.id)).map((q) => ({ id: q.id, section: sectionOf(q) }))])}>
+                  <button type="button" className="link-dots text-inf-300" onClick={() => setPicks([...picks, ...filtered.slice(0, shown).filter((q) => !picked.has(q.id)).map((q) => ({ id: q.id, section: sectionOf(q) }))])}>
                     Add all {Math.min(shown, filtered.length)} shown
                   </button>
                 ) : null}

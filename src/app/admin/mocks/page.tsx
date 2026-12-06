@@ -91,7 +91,7 @@ export default function AdminMocksPage() {
       <Card className="mb-6">
         <CardContent className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div>
-            <p className="flex items-center gap-2 font-semibold"><Rocket className="h-4 w-4 text-primary dark:text-accent" /> Publish questions to students</p>
+            <p className="flex items-center gap-2 font-semibold"><Rocket className="h-4 w-4 text-inf-300" /> Publish questions to students</p>
             <p className="mt-1 text-sm text-muted">
               Students load question text from a fast static copy of the site. New or edited questions reach students after a rebuild (about 2–3 minutes).
               Publishing a <em>mock</em> is instant once its questions are on the site.

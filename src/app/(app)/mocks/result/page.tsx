@@ -55,8 +55,8 @@ function Result() {
         <Link href="/mocks/" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-fg"><ArrowLeft className="h-4 w-4" /> Mock tests</Link>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-primary dark:text-accent">Result{a.auto_submitted ? " · auto-submitted" : ""}</p>
-            <h1 className="text-2xl font-semibold tracking-tight">{mock?.title}</h1>
+            <p className="label text-inf-300">Result{a.auto_submitted ? " · auto-submitted" : ""}</p>
+            <h1 className="h1">{mock?.title}</h1>
             <p className="text-sm text-muted">Submitted {formatDateTime(a.submitted_at)}</p>
           </div>
           <div className="flex gap-2">
@@ -69,7 +69,7 @@ function Result() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-2xl border border-primary/30 bg-primary-soft p-4 sm:col-span-2 lg:col-span-1">
           <p className="text-[13px] text-muted">Score</p>
-          <p className="mt-1 text-3xl font-semibold tracking-tight tabular">{a.score}<span className="text-base text-muted"> / {a.max_score}</span></p>
+          <p className="mt-1 text-3xl font-extrabold tracking-[-0.025em] text-white tabular">{a.score}<span className="text-base text-muted"> / {a.max_score}</span></p>
         </div>
         <StatCard label="Correct" value={a.correct} icon={<CheckCircle2 className="h-4 w-4" />} tone="success" />
         <StatCard label="Incorrect" value={a.incorrect} icon={<XCircle className="h-4 w-4" />} tone="danger" />
@@ -86,7 +86,7 @@ function Result() {
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-lg font-semibold tracking-tight">Question review</h2>
           {[["all", "All"], ["wrong", "Incorrect"], ["skipped", "Unattempted"], ["correct", "Correct"]].map(([k, l]) => (
-            <button key={k} onClick={() => setFilter(k)} className={`rounded-lg px-3 py-1.5 text-xs ${filter === k ? "bg-primary-soft text-primary dark:text-accent" : "text-muted hover:bg-surface-2"}`}>{l}</button>
+            <button key={k} onClick={() => setFilter(k)} className={`rounded-lg px-3 py-1.5 text-xs ${filter === k ? "bg-inf text-white" : "text-muted hover:bg-surface-2"}`}>{l}</button>
           ))}
         </div>
         {!detail ? <p className="mb-3 text-sm text-muted">Answer-level detail is kept for your 15 most recent attempts.</p> : null}

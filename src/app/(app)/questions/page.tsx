@@ -133,7 +133,7 @@ function Bank() {
                     {extra?.html.get(r.id) ? <Html html={extra.html.get(r.id)!} className="mt-1.5 line-clamp-2 text-sm text-fg/90" /> : <p className="mt-1.5 line-clamp-2 text-sm text-fg/90">{r.snippet}</p>}
                   </Link>
                   <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
-                    {st?.b ? <BookmarkCheck className="h-4 w-4 text-primary dark:text-accent" aria-label="Bookmarked" /> : null}
+                    {st?.b ? <BookmarkCheck className="h-4 w-4 text-inf-300" aria-label="Bookmarked" /> : null}
                     {st?.a ? (st.c ? <CheckCircle2 className="h-4 w-4 text-success" aria-label="Last attempt correct" /> : <XCircle className="h-4 w-4 text-danger" aria-label="Last attempt incorrect" />) : null}
                   </div>
                 </li>

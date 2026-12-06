@@ -13,9 +13,9 @@ const items = [
 export function AdminNav() {
   const path = usePathname();
   return (
-    <nav className="scrollbar-thin flex gap-1 overflow-x-auto">
+    <nav className="scrollbar-thin flex gap-2 overflow-x-auto py-1">
       {items.map(([href, label]) => (
-        <Link key={href} href={href} className={cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-sm", path.startsWith(href) ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg")}>
+        <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined} className={cn("choice choice-sm")}>
           {label}
         </Link>
       ))}

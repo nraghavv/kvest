@@ -18,7 +18,6 @@ import {
   Timer,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { LinkButton } from "@/components/ui/button";
 
 // Fully static: served from the CDN with no server work per visit.
@@ -28,22 +27,21 @@ export default function LandingPage() {
   const user = null as null | { id: string };
   return (
     <div className="relative overflow-x-hidden">
-      <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/80 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-ink-600/60 bg-ink-950/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
           <Logo />
-          <nav className="hidden items-center gap-7 text-sm text-muted md:flex">
-            <a href="#bank" className="hover:text-fg">Question bank</a>
-            <a href="#mocks" className="hover:text-fg">Mock tests</a>
-            <a href="#analytics" className="hover:text-fg">Analytics</a>
-            <a href="#how" className="hover:text-fg">How it works</a>
+          <nav className="hidden items-center gap-6 text-sm md:flex">
+            <a href="#bank" className="link-dots text-muted">Question bank</a>
+            <a href="#mocks" className="link-dots text-muted">Mock tests</a>
+            <a href="#analytics" className="link-dots text-muted">Analytics</a>
+            <a href="#how" className="link-dots text-muted">How it works</a>
           </nav>
           <div className="flex items-center gap-2">
-            <ThemeToggle />
             {user ? (
               <LinkButton href="/dashboard" size="sm">Open dashboard</LinkButton>
             ) : (
               <>
-                <LinkButton href="/login" variant="ghost" size="sm" className="hidden sm:inline-flex">Log in</LinkButton>
+                <LinkButton href="/login" variant="outline" size="sm" className="hidden sm:inline-flex">Log in</LinkButton>
                 <LinkButton href="/signup" size="sm">Start free</LinkButton>
               </>
             )}
@@ -54,19 +52,19 @@ export default function LandingPage() {
       {/* HERO */}
       <section className="relative">
         <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_0%,black,transparent)]" />
-        <div className="pointer-events-none absolute left-1/2 top-[-160px] h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-primary/20 blur-[120px]" />
-        <div className="relative mx-auto grid max-w-6xl gap-12 px-5 pb-20 pt-16 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
+        <div className="pointer-events-none absolute left-1/2 top-[-160px] h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-navy-400/20 blur-[120px]" />
+        <div className="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-12 px-5 pb-20 pt-16 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
           <div className="animate-rise">
-            <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/70 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
+            <span className="chip border-ink-500 bg-ink-850/70 px-3 py-1.5 uppercase tracking-[0.12em] text-mute">
               <span className="h-1.5 w-1.5 rounded-full bg-success" /> Free · JEE Main · JEE Advanced · NEET
             </span>
-            <h1 className="mt-6 text-balance text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-6xl">
+            <h1 className="register mt-6 text-balance font-display text-[46px] font-extrabold leading-[0.95] tracking-[-0.035em] text-white sm:text-[68px]">
               Your preparation.
               <br />
               Your pace.
               <br />
               Your{" "}
-              <span className="relative whitespace-nowrap text-primary dark:text-accent">
+              <span className="relative whitespace-nowrap text-inf-300">
                 progress.
                 <svg viewBox="0 0 220 12" className="absolute -bottom-2 left-0 w-full" aria-hidden>
                   <path d="M2 9C50 3 140 2 218 7" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" opacity=".55" />
@@ -102,7 +100,7 @@ export default function LandingPage() {
             { icon: LineChart, t: "Honest feedback", d: "Every chart is built from your own attempts. No invented numbers, no comparisons with others." },
           ].map(({ icon: Icon, t, d }) => (
             <div key={t} className="py-4 md:py-0">
-              <Icon className="h-5 w-5 text-primary dark:text-accent" />
+              <Icon className="h-5 w-5 text-inf-300" />
               <h3 className="mt-3 font-semibold tracking-tight">{t}</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-muted">{d}</p>
             </div>
@@ -172,8 +170,8 @@ export default function LandingPage() {
 
       {/* HOW */}
       <section id="how" className="mx-auto max-w-6xl px-5 py-24">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-primary dark:text-accent">How Kvest works</p>
-        <h2 className="mt-2 max-w-xl text-3xl font-semibold tracking-tight sm:text-4xl">A loop you can run every day.</h2>
+        <p className="label text-inf-300">How Kvest works</p>
+        <h2 className="mt-2 max-w-xl text-3xl font-extrabold tracking-[-0.025em] text-white sm:text-4xl">A loop you can run every day.</h2>
         <ol className="mt-12 grid gap-4 md:grid-cols-4">
           {[
             ["Practise", "Pick a chapter or a mixed set and solve with instant feedback."],
@@ -194,7 +192,7 @@ export default function LandingPage() {
       {/* EXAMS */}
       <section className="border-t border-line bg-surface/50">
         <div className="mx-auto max-w-6xl px-5 py-20">
-          <h2 className="text-3xl font-semibold tracking-tight">Supported examinations</h2>
+          <h2 className="text-3xl font-extrabold tracking-[-0.025em] text-white">Supported examinations</h2>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             {[
               { n: "JEE Main", s: "Physics · Chemistry · Mathematics", d: "Single-correct MCQs and numerical-answer questions with configurable marking." },
@@ -203,14 +201,14 @@ export default function LandingPage() {
             ].map((e) => (
               <div key={e.n} className="rounded-2xl border border-line bg-surface p-6">
                 <h3 className="text-xl font-semibold tracking-tight">{e.n}</h3>
-                <p className="mt-1 font-mono text-xs text-primary dark:text-accent">{e.s}</p>
+                <p className="mt-1 font-mono text-xs text-inf-300">{e.s}</p>
                 <p className="mt-4 text-sm text-muted">{e.d}</p>
               </div>
             ))}
           </div>
           <div className="mt-12 flex flex-col items-start justify-between gap-6 rounded-2xl border border-line bg-[linear-gradient(120deg,var(--primary-soft),transparent_70%)] p-8 sm:flex-row sm:items-center">
             <div>
-              <h3 className="text-2xl font-semibold tracking-tight">Start your quest today.</h3>
+              <h3 className="text-2xl font-extrabold tracking-[-0.02em] text-white">Start your quest today.</h3>
               <p className="mt-1 text-muted">Free forever for students. Takes less than a minute.</p>
             </div>
             <LinkButton href={user ? "/dashboard" : "/signup"} size="lg">
@@ -232,7 +230,7 @@ export default function LandingPage() {
           <div className="flex gap-6">
             <Link href="/login" className="hover:text-fg">Log in</Link>
             <Link href="/signup" className="hover:text-fg">Sign up</Link>
-            <a href="#how" className="hover:text-fg">How it works</a>
+            <a href="#how" className="link-dots text-muted">How it works</a>
           </div>
         </div>
       </footer>
@@ -249,15 +247,15 @@ function Feature({
 }) {
   return (
     <section id={id} className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20">
-      <div className={`grid items-center gap-12 lg:grid-cols-2 ${flip ? "lg:[&>*:first-child]:order-2" : ""}`}>
+      <div className={`grid grid-cols-[minmax(0,1fr)] items-center gap-12 lg:grid-cols-2 ${flip ? "lg:[&>*:first-child]:order-2" : ""}`}>
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-primary dark:text-accent">{eyebrow}</p>
-          <h2 className="mt-2 text-balance text-3xl font-semibold tracking-tight sm:text-[34px]">{title}</h2>
+          <p className="label text-inf-300">{eyebrow}</p>
+          <h2 className="mt-2 text-balance text-3xl font-extrabold tracking-[-0.025em] text-white sm:text-[34px]">{title}</h2>
           <p className="mt-4 leading-relaxed text-muted">{body}</p>
           <ul className="mt-6 space-y-3">
             {points.map(({ icon: Icon, t }) => (
               <li key={t} className="flex items-start gap-3 text-sm">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary dark:text-accent"><Icon className="h-3.5 w-3.5" /></span>
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-navy-400/10 text-navy-300"><Icon className="h-3.5 w-3.5" /></span>
                 {t}
               </li>
             ))}
@@ -271,7 +269,7 @@ function Feature({
 
 function Frame({ children, label }: { children: React.ReactNode; label: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-1.5 shadow-[0_30px_80px_-40px_rgba(80,40,160,0.45)]">
+    <div className="rounded-2xl border border-line bg-surface p-1.5 shadow-[0_30px_80px_-40px_rgba(9,25,83,0.9)]">
       <div className="flex items-center gap-1.5 px-3 py-2">
         <span className="h-2.5 w-2.5 rounded-full bg-surface-3" />
         <span className="h-2.5 w-2.5 rounded-full bg-surface-3" />
@@ -293,7 +291,7 @@ function HeroPreview() {
             <p className="text-sm font-semibold">Good evening 👋</p>
             <p className="text-xs text-muted">Target: JEE Main</p>
           </div>
-          <span className="rounded-md bg-primary-soft px-2 py-1 font-mono text-[10px] text-primary dark:text-accent">streak · 6d</span>
+          <span className="rounded-md bg-primary-soft px-2 py-1 font-mono text-[10px] text-inf-300">streak · 6d</span>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2">
           {[["Attempted", "214"], ["Accuracy", "68%"], ["Mocks", "5"]].map(([k, v]) => (
@@ -329,7 +327,7 @@ function BankVisual() {
     <Frame label="Question bank">
       <div className="flex flex-wrap gap-1.5">
         {["Physics", "Mechanics", "Rotational Motion", "Hard", "Numerical"].map((c, i) => (
-          <span key={c} className={`rounded-md border px-2 py-1 text-[11px] ${i < 3 ? "border-primary/40 bg-primary-soft text-primary dark:text-accent" : "border-line text-muted"}`}>{c}</span>
+          <span key={c} className={`rounded-md border px-2 py-1 text-[11px] ${i < 3 ? "border-primary/40 bg-inf text-white" : "border-line text-muted"}`}>{c}</span>
         ))}
       </div>
       <div className="mt-3 space-y-2">
@@ -406,7 +404,7 @@ function MistakeVisual() {
         ["Geometrical isomerism", "Conceptual", "Revised"],
       ].map(([q, c, s]) => (
         <div key={q} className="mb-2 flex items-center gap-3 rounded-lg border border-line bg-surface p-3 last:mb-0">
-          <NotebookPen className="h-4 w-4 text-primary dark:text-accent" />
+          <NotebookPen className="h-4 w-4 text-inf-300" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-medium">{q}</p>
             <p className="text-[10px] text-muted">{c}</p>
