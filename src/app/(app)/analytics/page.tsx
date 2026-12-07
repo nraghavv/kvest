@@ -69,7 +69,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Analytics" title="Your performance" description="Private to you. Every value is calculated from your own answers — practice, revision and mocks." />
+      <PageHeader eyebrow="Analytics" title="Your performance" description="Every value is calculated from your own answers — practice, revision and mocks. Other students never see it." />
       {startError ? <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{startError}</p> : null}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">

@@ -73,7 +73,7 @@ export default function LandingPage() {
             </h1>
             <p className="mt-7 max-w-lg text-[17px] leading-relaxed text-muted">
               Kvest is a free, student-first platform for JEE and NEET. Practise from a curated question bank, sit
-              realistic mock tests, and see exactly where you go wrong — privately, for you alone.
+              realistic mock tests, and see exactly where you go wrong.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <LinkButton href={user ? "/dashboard" : "/signup"} size="lg">
@@ -82,7 +82,7 @@ export default function LandingPage() {
               <LinkButton href="#how" variant="outline" size="lg">See how it works</LinkButton>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
-              {["No paid plans", "No leaderboards", "Your data stays yours"].map((t) => (
+              {["No paid plans", "No leaderboards", "No ads"].map((t) => (
                 <li key={t} className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-success" />{t}</li>
               ))}
             </ul>
@@ -148,7 +148,7 @@ export default function LandingPage() {
         points={[
           { icon: Sparkles, t: "Deterministic, explainable recommendations — no paid AI" },
           { icon: LineChart, t: "First vs latest accuracy on comparable work" },
-          { icon: ShieldCheck, t: "Private by design: no teacher or admin view of your data" },
+          { icon: ShieldCheck, t: "Never shown to other students; only the Kvest team can see your results" },
         ]}
         visual={<AnalyticsVisual />}
       />

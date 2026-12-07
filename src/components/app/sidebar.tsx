@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, BookOpen, CalendarDays, Flame, LogOut, NotebookPen, PenLine, Plus, Settings, ShieldCheck, Timer } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, FileUp, Flame, Gauge, ListTree, LogOut, NotebookPen, PenLine, Plus, Settings, ShieldCheck, Timer, Users } from "lucide-react";
 import { LogoMark } from "@/components/logo";
 import { WavyProgress } from "@/components/ui/wave";
 import { currentStreak, istDay } from "@/lib/analytics";
@@ -13,7 +13,9 @@ import { getDailyGoal } from "@/lib/goal";
 import { getOverview } from "@/lib/overview";
 import { cn } from "@/lib/utils";
 
-const NAV = [
+type NavItem = { href: string; label: string; icon: typeof CalendarDays; exact?: boolean; also?: string[] };
+
+const NAV: NavItem[] = [
   { href: "/dashboard", label: "Today", icon: CalendarDays },
   { href: "/practice", label: "Practice", icon: PenLine },
   { href: "/mocks", label: "Mocks", icon: Timer },
@@ -22,8 +24,19 @@ const NAV = [
   { href: "/questions", label: "Library", icon: BookOpen },
 ];
 
-function isActive(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(href + "/");
+const ADMIN_NAV: NavItem[] = [
+  { href: "/admin", label: "Overview", icon: Gauge, exact: true },
+  { href: "/admin/students", label: "Students", icon: Users, also: ["/admin/student"] },
+  { href: "/admin/mocks", label: "Mocks", icon: Timer, also: ["/admin/mock-results"] },
+  { href: "/admin/questions", label: "Questions", icon: BookOpen, also: ["/admin/question"] },
+  { href: "/admin/syllabus", label: "Syllabus", icon: ListTree },
+  { href: "/admin/import", label: "Import", icon: FileUp },
+];
+
+function isActive(pathname: string, item: NavItem) {
+  const p = pathname.replace(/\/$/, "") || "/";
+  const match = (h: string) => p === h || (!item.exact && p.startsWith(h + "/"));
+  return match(item.href) || (item.also ?? []).some((h) => p === h || p.startsWith(h + "/"));
 }
 
 /** Today's goal + streak chips. Reuses the cached overview, so it costs no extra requests. */
@@ -58,7 +71,7 @@ function TodayChips() {
   );
 }
 
-function AccountMenu() {
+function AccountMenu({ admin }: { admin?: boolean }) {
   const { profile, signOut, isAdmin } = useAuth();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -88,19 +101,27 @@ function AccountMenu() {
         <div className="absolute right-0 top-11 z-50 w-60 rounded-3xl bg-ink-800 p-2 shadow-2xl shadow-black/60 ring-1 ring-ink-600 animate-rise">
           <div className="px-3 py-2.5">
             <p className="truncate text-sm font-semibold text-white">{profile.display_name}</p>
-            <p className="truncate text-xs text-muted">{examLabel(profile.target_exam)}</p>
+            <p className="truncate text-xs text-muted">{admin ? "Administrator" : examLabel(profile.target_exam)}</p>
           </div>
-          <Link href="/settings/" onClick={() => setOpen(false)} className="flex h-10 items-center gap-3 rounded-full px-3 text-sm text-fg hover:bg-white/5">
-            <Settings size={16} className="text-mute" /> Profile & settings
-          </Link>
-          <Link href="/questions/" onClick={() => setOpen(false)} className="flex h-10 items-center gap-3 rounded-full px-3 text-sm text-fg hover:bg-white/5 lg:hidden">
-            <BookOpen size={16} className="text-mute" /> Question library
-          </Link>
-          {isAdmin ? (
-            <Link href="/admin/" onClick={() => setOpen(false)} className="flex h-10 items-center gap-3 rounded-full px-3 text-sm text-fg hover:bg-white/5 lg:hidden">
-              <ShieldCheck size={16} className="text-mute" /> Admin
+          {admin ? (
+            <Link href="/admin/import/" onClick={() => setOpen(false)} className="flex h-10 items-center gap-3 rounded-full px-3 text-sm text-fg hover:bg-white/5 lg:hidden">
+              <FileUp size={16} className="text-mute" /> Import questions
             </Link>
-          ) : null}
+          ) : (
+            <>
+              <Link href="/settings/" onClick={() => setOpen(false)} className="flex h-10 items-center gap-3 rounded-full px-3 text-sm text-fg hover:bg-white/5">
+                <Settings size={16} className="text-mute" /> Profile & settings
+              </Link>
+              <Link href="/questions/" onClick={() => setOpen(false)} className="flex h-10 items-center gap-3 rounded-full px-3 text-sm text-fg hover:bg-white/5 lg:hidden">
+                <BookOpen size={16} className="text-mute" /> Question library
+              </Link>
+              {isAdmin ? (
+                <Link href="/admin/" onClick={() => setOpen(false)} className="flex h-10 items-center gap-3 rounded-full px-3 text-sm text-fg hover:bg-white/5">
+                  <ShieldCheck size={16} className="text-mute" /> Admin panel
+                </Link>
+              ) : null}
+            </>
+          )}
           <button
             type="button"
             onClick={async () => {
@@ -118,24 +139,27 @@ function AccountMenu() {
 }
 
 /** App shell: navigation rail on desktop, bottom navigation bar on phones, slim top bar everywhere. */
-export function AppShell({ isAdmin, children }: { isAdmin: boolean; footer?: React.ReactNode; children: React.ReactNode }) {
+export function AppShell({ variant = "student", children }: { variant?: "student" | "admin"; children: React.ReactNode }) {
   const pathname = usePathname();
   const { profile } = useAuth();
-  const items = isAdmin ? [...NAV, { href: "/admin", label: "Admin", icon: ShieldCheck }] : NAV;
+  const admin = variant === "admin";
+  const items = admin ? ADMIN_NAV : NAV;
+  const home = admin ? "/admin/" : "/dashboard/";
 
   return (
     <div className="min-h-dvh pb-20 lg:pb-0 lg:pl-[88px]">
       {/* Rail */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[88px] flex-col items-center gap-6 bg-ink-900 py-5 lg:flex">
-        <Link href="/dashboard/" aria-label="Kvest home" className="transition-transform hover:-rotate-6">
+        <Link href={home} aria-label="Kvest home" className="transition-transform hover:-rotate-6">
           <LogoMark className="h-9 w-9" />
         </Link>
-        <Link href="/practice/" className="fab" aria-label="New practice session" title="New practice session">
+        <Link href={admin ? "/admin/question/" : "/practice/"} className="fab" aria-label={admin ? "New question" : "New practice session"} title={admin ? "New question" : "New practice session"}>
           <Plus size={24} strokeWidth={2.5} />
         </Link>
         <nav className="flex flex-col gap-3">
-          {items.map(({ href, label, icon: Icon }) => {
-            const active = isActive(pathname, href);
+          {items.map((item) => {
+            const { href, label, icon: Icon } = item;
+            const active = isActive(pathname, item);
             return (
               <Link key={href} href={href + "/"} prefetch={false} aria-current={active ? "page" : undefined} className="rail-item">
                 <span className="rail-ind">
@@ -152,13 +176,17 @@ export function AppShell({ isAdmin, children }: { isAdmin: boolean; footer?: Rea
       <header className="sticky top-0 z-20 bg-ink-950/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
           <div className="flex items-center gap-3">
-            <Link href="/dashboard/" aria-label="Kvest home" className="lg:hidden">
+            <Link href={home} aria-label="Kvest home" className="lg:hidden">
               <LogoMark className="h-8 w-8" />
             </Link>
-            <TodayChips />
+            {admin ? (
+              <span className="chip h-8 border-inf/30 bg-inf/10 px-3 text-[12px] text-inf-300"><ShieldCheck size={13} /> Admin panel</span>
+            ) : (
+              <TodayChips />
+            )}
           </div>
           <div className="flex items-center gap-2">
-            {profile ? (
+            {profile && !admin ? (
               <Link href="/settings/" className="chip hidden h-8 border-transparent bg-ink-800 px-3 text-[12px] text-white hover:bg-ink-700 sm:inline-flex">
                 {examLabel(profile.target_exam)}
               </Link>
@@ -166,7 +194,7 @@ export function AppShell({ isAdmin, children }: { isAdmin: boolean; footer?: Rea
             <span className="hidden items-center pl-2 pr-1 font-display text-[17px] font-extrabold tracking-[-0.03em] text-white sm:inline-flex">
               kvest<span className="text-inf">.</span>
             </span>
-            <AccountMenu />
+            <AccountMenu admin={admin} />
           </div>
         </div>
       </header>
@@ -175,8 +203,9 @@ export function AppShell({ isAdmin, children }: { isAdmin: boolean; footer?: Rea
 
       {/* Bottom navigation (phones) */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 bg-ink-900/95 px-1 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden">
-        {NAV.slice(0, 5).map(({ href, label, icon: Icon }) => {
-          const active = isActive(pathname, href);
+        {items.slice(0, 5).map((item) => {
+          const { href, label, icon: Icon } = item;
+          const active = isActive(pathname, item);
           return (
             <Link key={href} href={href + "/"} prefetch={false} aria-current={active ? "page" : undefined} className={cn("rail-item text-[11px]")}>
               <span className="rail-ind h-8 w-14">

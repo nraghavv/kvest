@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Pencil, Plus, Rocket, Trash2 } from "lucide-react";
+import { Pencil, Plus, Rocket, Trash2, BarChart3 } from "lucide-react";
 import { SubmitForm } from "@/components/submit-form";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -43,7 +43,8 @@ function MockRow({ m, attempted, health, hasHook, onChange }: {
           ) : (
             <Button size="sm" disabled={busy || blocked} title={blocked ? "Fix the warnings first" : undefined} onClick={() => run(() => setMockPublished(m.id, true))}>Publish</Button>
           )}
-          <LinkButton href={`/admin/mocks/build/?id=${m.id}`} size="sm" variant="ghost"><Pencil className="h-4 w-4" /></LinkButton>
+          <LinkButton href={`/admin/mock-results/?id=${m.id}`} size="sm" variant="ghost" aria-label="Results"><BarChart3 className="h-4 w-4" /> Results</LinkButton>
+          <LinkButton href={`/admin/mocks/build/?id=${m.id}`} size="sm" variant="ghost" aria-label="Edit"><Pencil className="h-4 w-4" /></LinkButton>
           {!attempted ? (
             <Button size="sm" variant="ghost" aria-label="Delete" disabled={busy} onClick={() => { if (confirm(`Delete “${m.title}”?`)) run(() => deleteMock(m.id)); }}><Trash2 className="h-4 w-4" /></Button>
           ) : null}

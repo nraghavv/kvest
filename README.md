@@ -4,7 +4,7 @@
 
 Kvest is a free, student-first JEE (Main & Advanced) and NEET UG preparation platform: a curated question bank, a practice engine, a realistic mock-exam simulator, private analytics and a mistake book.
 
-It is built to serve **~10,000 students a day on free plans only** (Vercel Hobby or Cloudflare Pages + Supabase Free), with no paid AI or third-party services. There is deliberately **no leaderboard, no rankings, no teacher/institution dashboard and no admin view of student performance**.
+It is built to serve **~10,000 students a day on free plans only** (Vercel Hobby or Cloudflare Pages + Supabase Free), with no paid AI or third-party services. There is deliberately **no leaderboard and no rankings between students**. Admins get a separate admin panel (`/admin`) with full access: every student's results, mock results, password resets and account management, plus all content tools.
 
 ## Architecture (zero-cost by design)
 

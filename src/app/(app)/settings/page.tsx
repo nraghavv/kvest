@@ -42,7 +42,7 @@ export default function SettingsPage() {
           <Card>
             <CardContent className="flex gap-3 text-sm text-muted">
               <ShieldCheck className="h-5 w-5 shrink-0 text-success" />
-              <p>Your answers, mistakes and analytics are private. Kvest has no teacher, institution or admin view of student performance; content moderators only manage questions.</p>
+              <p>Your answers, mistakes and analytics are never shown to other students. The Kvest admin team can see student progress and mock results to run the platform and help you, and never shares them.</p>
             </CardContent>
           </Card>
         </div>

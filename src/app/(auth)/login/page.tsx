@@ -7,15 +7,20 @@ import { SubmitForm } from "@/components/submit-form";
 import { Field, Input } from "@/components/ui/form";
 import { safeNext, signIn } from "@/lib/auth-actions";
 import { useAuth } from "@/lib/auth-context";
+import { sb } from "@/lib/supabase";
 
 function LoginInner() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = safeNext(params.get("next"));
-  const { ready, session } = useAuth();
+  const explicitNext = params.get("next");
+  const next = safeNext(explicitNext);
+  const { ready, session, isAdmin } = useAuth();
+  // Admins land in the admin panel unless a specific page was requested.
+  const home = (admin: boolean) => (explicitNext ? next : admin ? "/admin/" : "/dashboard/");
   useEffect(() => {
-    if (ready && session) router.replace(next);
-  }, [ready, session, next, router]);
+    if (ready && session) router.replace(home(isAdmin));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, session, isAdmin, next, router]);
   return (
     <>
       <h1 className="h1">Welcome back</h1>
@@ -23,7 +28,8 @@ function LoginInner() {
       <SubmitForm
         onSubmit={async (fd) => {
           await signIn(fd);
-          router.replace(next);
+          const { data: admin } = await sb().rpc("is_content_admin");
+          router.replace(home(Boolean(admin)));
         }}
         submitLabel="Log in"
         pendingLabel="Logging in…"
