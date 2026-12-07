@@ -11,7 +11,7 @@ export default function SignupPage() {
   return (
     <>
       <h1 className="h1">Start your quest</h1>
-      <p className="mb-6 mt-1 text-sm text-muted">Free for every student. Just a username and password — no email needed.</p>
+      <p className="mb-6 mt-1 text-sm text-muted">Free for every student. Use your email or a username — no confirmation, no spam.</p>
       <SubmitForm
         onSubmit={async (fd) => {
           await signUp(fd);
@@ -26,21 +26,10 @@ export default function SignupPage() {
           <Field label="Your name" htmlFor="displayName">
             <Input id="displayName" name="displayName" autoComplete="nickname" required maxLength={60} placeholder="What should we call you?" />
           </Field>
-          <Field label="Username" htmlFor="username" hint="3–20 characters: letters, numbers and _. You'll log in with this.">
-            <Input
-              id="username"
-              name="username"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              minLength={3}
-              maxLength={20}
-              pattern="[A-Za-z0-9_]+"
-              placeholder="e.g. raghav_27"
-            />
+          <Field label="Email or username" htmlFor="login" hint="Your own email, or a username (letters, numbers and _). You'll log in with this.">
+            <Input id="login" name="login" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={120} placeholder="you@gmail.com or raghav_27" />
           </Field>
-          <Field label="Password" htmlFor="password" hint="At least 8 characters. Write it down — there's no email to reset it.">
+          <Field label="Password" htmlFor="password" hint="At least 8 characters. Write it down — if you forget it, the admin resets it.">
             <Input id="password" name="password" type="password" autoComplete="new-password" required minLength={8} />
           </Field>
           <Field label="Confirm password" htmlFor="confirm">

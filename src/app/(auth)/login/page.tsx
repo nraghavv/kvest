@@ -31,8 +31,8 @@ function LoginInner() {
         buttonClassName="mt-4 w-full"
       >
         <div className="space-y-4">
-          <Field label="Username" htmlFor="username">
-            <Input id="username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required placeholder="your_username" />
+          <Field label="Email or username" htmlFor="username">
+            <Input id="username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required placeholder="you@gmail.com or your_username" />
           </Field>
           <div>
             <label htmlFor="password" className="label mb-2 block">Password</label>

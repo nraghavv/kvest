@@ -1,6 +1,6 @@
--- Username + password login, no email.
+-- Sign up with your own email OR a username, plus a password. No confirmation, no emails sent.
 --
--- Supabase Auth still needs an email on every account, so the app signs students up as
+-- Supabase Auth needs an email on every account, so username sign-ups use
 --   <username>@users.kvest-ochre.vercel.app
 -- That address is internal only: "Confirm email" is turned off in Supabase, so nothing is
 -- ever sent to it, and students never see it. The domain is a subdomain of Kvest's own
@@ -52,7 +52,7 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 grant execute on function public.username_available(text) to anon, authenticated;
 
--- There is no email to send a reset link to, so an admin resets forgotten passwords.
+-- Kvest sends no emails, so an admin resets forgotten passwords (by username or email).
 create or replace function public.admin_reset_password(p_username text, p_password text)
 returns text language plpgsql security definer set search_path = public, extensions as $$
 declare
@@ -64,7 +64,10 @@ begin
   end if;
   select id into uid from public.profiles where lower(username) = lower(trim(p_username));
   if uid is null then
-    raise exception 'No student with username %', p_username;
+    select id into uid from auth.users where lower(email) = lower(trim(p_username));
+  end if;
+  if uid is null then
+    raise exception 'No student with username or email %', p_username;
   end if;
   update auth.users
   set encrypted_password = crypt(p_password, gen_salt('bf')), updated_at = now()

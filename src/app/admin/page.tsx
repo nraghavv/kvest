@@ -76,7 +76,7 @@ function ResetPassword() {
         buttonClassName="mt-4"
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Student's username" htmlFor="reset-username">
+          <Field label="Student's username or email" htmlFor="reset-username">
             <Input id="reset-username" name="username" autoCapitalize="none" spellCheck={false} required autoComplete="off" />
           </Field>
           <Field label="New password" htmlFor="reset-password" hint="At least 8 characters.">
