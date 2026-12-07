@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { FileUp, ListTree, PenSquare, Timer } from "lucide-react";
+import { FileUp, KeyRound, ListTree, PenSquare, Timer } from "lucide-react";
+import { useState } from "react";
+import { SubmitForm } from "@/components/submit-form";
+import { Field, Input } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/misc";
 import { sb } from "@/lib/supabase";
 import { useAsync } from "@/lib/use-async";
@@ -37,9 +40,50 @@ export default function AdminHome() {
           </Link>
         ))}
       </div>
+      <ResetPassword />
       <p className="mt-8 rounded-xl bg-warning-soft p-3 text-sm text-warning">
         Students see the question bank from a static copy that is regenerated on each deploy. After publishing new questions, use “Rebuild site now” on the Mocks &amp; publishing page.
       </p>
     </>
+  );
+}
+
+/** Students have no email, so a forgotten password is reset here by an admin. */
+function ResetPassword() {
+  const [done, setDone] = useState<string | null>(null);
+  return (
+    <section className="card mt-8 p-6">
+      <div className="mb-4 flex items-center gap-3">
+        <span className="grid size-9 place-items-center rounded-xl bg-ink-700 text-navy-300"><KeyRound className="h-4 w-4" /></span>
+        <div>
+          <h2 className="h2">Reset a student&apos;s password</h2>
+          <p className="text-sm text-muted">For students who forgot theirs. Give them the new password and ask them to change it in Settings.</p>
+        </div>
+      </div>
+      {done ? <p className="mb-4 rounded-2xl bg-success-soft px-4 py-2.5 text-sm text-success">{done}</p> : null}
+      <SubmitForm
+        onSubmit={async (fd) => {
+          setDone(null);
+          const { data, error } = await sb().rpc("admin_reset_password", {
+            p_username: String(fd.get("username") ?? ""),
+            p_password: String(fd.get("password") ?? ""),
+          });
+          if (error) throw new Error(error.message);
+          setDone(String(data));
+        }}
+        submitLabel="Reset password"
+        pendingLabel="Resetting…"
+        buttonClassName="mt-4"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Student's username" htmlFor="reset-username">
+            <Input id="reset-username" name="username" autoCapitalize="none" spellCheck={false} required autoComplete="off" />
+          </Field>
+          <Field label="New password" htmlFor="reset-password" hint="At least 8 characters.">
+            <Input id="reset-password" name="password" required minLength={8} autoComplete="off" />
+          </Field>
+        </div>
+      </SubmitForm>
+    </section>
   );
 }

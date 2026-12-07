@@ -38,9 +38,9 @@ Browser ── static HTML/JS + question bank JSON ──▶ CDN (Vercel / Cloud
 
 1. **Import the repo** into Vercel (framework: Next.js — the static export is detected automatically). Cloudflare Pages works too: build command `npm run build`, output directory `out`.
 2. **Create the database.** Vercel project → *Storage* → *Create Database* → *Supabase* (Free) → connect it. (Or create a project at supabase.com and set the variables from `.env.example`.)
-3. **Turn off email confirmation.** Supabase → *Authentication* → *Sign In / Providers* → *Email* → disable **Confirm email**. Students can then sign up instantly without an email service (Supabase's built-in mailer only sends a few emails per hour on the free plan).
-4. Set **Site URL** in Supabase → *Authentication* → *URL Configuration* to your site, and add `https://<your-domain>/auth/callback/` to the redirect URLs (used by password-reset emails).
-5. Optional: add `ADMIN_EMAILS=you@example.com` in Vercel's environment variables.
+3. **Turn off email confirmation (required).** Supabase → *Authentication* → *Sign In / Providers* → *Email* → disable **Confirm email**, and keep **Allow new users to sign up** on. Students register with a **username and password only**; Kvest never sends email. (Internally each account uses `<username>@users.kvest-ochre.vercel.app` because Supabase needs an email field. Never change that domain once students exist.)
+4. Forgotten passwords: there is no email reset. An admin resets them in `/admin` → *Reset a student's password*; students can change their own password in Settings.
+5. Make yourself admin: add `ADMIN_EMAILS=your_username` (comma separated; usernames or emails) in your host's environment variables, then sign up with that username.
 6. **Redeploy.** The build applies `supabase/migrations/*.sql` (tracked in `public.kvest_migrations`), exports the question bank, and builds the site.
 
 ### Publishing new questions

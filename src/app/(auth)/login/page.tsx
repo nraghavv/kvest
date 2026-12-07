@@ -20,9 +20,6 @@ function LoginInner() {
     <>
       <h1 className="h1">Welcome back</h1>
       <p className="mb-6 mt-1 text-sm text-muted">Log in to continue your preparation.</p>
-      {params.get("error") === "link" ? (
-        <p className="mb-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">That link is invalid or has expired.</p>
-      ) : null}
       <SubmitForm
         onSubmit={async (fd) => {
           await signIn(fd);
@@ -34,15 +31,13 @@ function LoginInner() {
         buttonClassName="mt-4 w-full"
       >
         <div className="space-y-4">
-          <Field label="Email" htmlFor="email">
-            <Input id="email" name="email" type="email" autoComplete="email" required placeholder="you@example.com" />
+          <Field label="Username" htmlFor="username">
+            <Input id="username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required placeholder="your_username" />
           </Field>
           <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label htmlFor="password" className="text-[13px] font-medium">Password</label>
-              <Link href="/forgot-password" className="text-xs link-dots text-inf-300">Forgot password?</Link>
-            </div>
+            <label htmlFor="password" className="label mb-2 block">Password</label>
             <Input id="password" name="password" type="password" autoComplete="current-password" required minLength={8} />
+            <p className="mt-1.5 text-xs text-muted">Forgot it? Ask the Kvest admin to reset it for you.</p>
           </div>
         </div>
       </SubmitForm>

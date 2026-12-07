@@ -8,6 +8,7 @@ export interface Profile {
   id: string;
   display_name: string;
   email: string | null;
+  username?: string | null;
   target_exam: ExamCode | null;
   prep_start_date: string | null;
   target_exam_date: string | null;

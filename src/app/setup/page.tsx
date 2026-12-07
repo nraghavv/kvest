@@ -19,7 +19,7 @@ export default function SetupPage() {
       </div>
       <ol className="mt-8 list-decimal space-y-2 pl-5 text-sm text-muted">
         <li>In Vercel, open the project → Storage → Create Database → Supabase (free plan), and connect it to this project.</li>
-        <li>In Supabase → Authentication → Sign In / Providers → Email, turn off “Confirm email” so students can sign up without an email service.</li>
+        <li>In Supabase → Authentication → Sign In / Providers → Email, turn off “Confirm email”. Students sign up with a username and password only, so no email is ever sent.</li>
         <li>Redeploy. The build sets up the database and publishes the question bank.</li>
       </ol>
     </main>

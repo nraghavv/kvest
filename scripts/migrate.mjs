@@ -80,7 +80,7 @@ async function main() {
       }
     }
 
-    // Bootstrap content admins from ADMIN_EMAILS (comma separated)
+    // Bootstrap content admins from ADMIN_EMAILS (comma separated emails and/or usernames)
     const admins = (process.env.ADMIN_EMAILS || "")
       .split(",")
       .map((e) => e.trim().toLowerCase())
@@ -98,7 +98,9 @@ async function main() {
       if (hasAuth.rowCount) {
         const res = await client.query(
           `insert into public.admin_roles (user_id, role)
-           select id, 'admin' from auth.users where lower(email) = any($1::text[])
+           select u.id, 'admin' from auth.users u
+           left join public.profiles p on p.id = u.id
+           where lower(u.email) = any($1::text[]) or lower(p.username) = any($1::text[])
            on conflict (user_id) do nothing`,
           [admins]
         );

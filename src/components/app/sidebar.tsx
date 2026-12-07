@@ -72,7 +72,7 @@ function AccountMenu() {
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
   if (!profile) return null;
-  const initial = (profile.display_name || profile.email || "?").trim().charAt(0).toUpperCase();
+  const initial = (profile.display_name || profile.username || "?").trim().charAt(0).toUpperCase();
   return (
     <div className="relative" ref={ref}>
       <button
