@@ -254,3 +254,12 @@
 .fab { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: var(--red); color: #fff; box-shadow: 0 10px 24px -12px rgba(206, 23, 44, 0.9); transition: border-radius 0.3s var(--ease-ink), transform 0.15s; }
 @media (hover: hover) { .fab:hover { border-radius: 28px; } }
 .fab:active { transform: scale(0.95); }
+
+/* NTA-style exam screen (light, like the real CBT) */
+.nta { color-scheme: light; font-family: var(--font-text), Arial, sans-serif; font-feature-settings: normal; }
+.nta, .nta * { font-feature-settings: "calt" 0, "liga" 0, "ss01" 0; font-variant-ligatures: none; }
+.nta .qtext { color: #1e293b; line-height: 1.7; }
+.nta .qtext strong { color: #0f172a; }
+.nta-btn { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; border-radius: 4px; padding: 0 14px; font-size: 13px; font-weight: 700; letter-spacing: 0.01em; transition: background-color 0.15s, opacity 0.15s; }
+.nta-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 380px) { .nta-btn { padding: 0 8px; font-size: 12px; } }
