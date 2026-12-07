@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, BookOpen, CalendarClock, CheckCircle2, Flame, NotebookPen, PenLine, PlayCircle, Sparkles, Target, Timer, TrendingDown, XCircle } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarClock, CalendarDays, CheckCircle2, Flame, NotebookPen, PenLine, PlayCircle, Plus, Sparkles, Target, Timer, XCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge, EmptyState, Progress, StatCard } from "@/components/ui/misc";
+import { Badge, EmptyState, Progress } from "@/components/ui/misc";
+import { WavyProgress, WavyRing } from "@/components/ui/wave";
+import { GOAL_OPTIONS, getDailyGoal, setDailyGoal } from "@/lib/goal";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ErrorBox, PageSkeleton } from "@/components/ui/state";
 import { api } from "@/lib/api";
@@ -28,6 +30,8 @@ function Dashboard() {
   const params = useSearchParams();
   const { data: o, error, loading, reload } = useAsync(() => getOverview(), []);
   const { pending, error: startError, start } = useStart();
+  const [goal, setGoal] = useState(30);
+  useEffect(() => setGoal(getDailyGoal()), []);
   if (loading && !o) return <PageSkeleton />;
   if (error || !o || !profile) return <ErrorBox message={error ?? "Could not load your dashboard."} retry={reload} />;
   const exam = profile.target_exam as ExamCode;
@@ -42,39 +46,121 @@ function Dashboard() {
   const practise = (key: string, a: Parameters<typeof api.createPracticeSession>[0]) =>
     start(key, async () => `/practice/session/?id=${await api.createPracticeSession(a)}`);
 
+  const goalDone = today?.attempted ?? 0;
+  const goalPct = Math.min(100, Math.round((goalDone / goal) * 100));
+  const todayCorrect = today?.correct ?? 0;
+  const weeks = daysLeft !== null && daysLeft >= 0 ? Math.round(daysLeft / 7) : null;
+  const dateLabel = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).toUpperCase();
+  const first = profile.display_name.split(" ")[0];
+  const title = isNew ? `Welcome, ${first}` : goalPct >= 100 ? `Goal smashed, ${first}` : goalDone ? `Keep it rolling, ${first}` : `${greeting()}, ${first}`;
+
   return (
-    <div className="space-y-6">
-      {params.get("passwordUpdated") ? <p className="rounded-xl bg-success-soft px-4 py-3 text-sm text-success">Your password was updated.</p> : null}
-      {startError ? <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">{startError}</p> : null}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="label text-inf-300">
-            {examLabel(exam)}{daysLeft !== null && daysLeft >= 0 ? ` · ${daysLeft} days to go` : ""}
-          </p>
-          <h1 className="h1 mt-2">{greeting()}, {profile.display_name.split(" ")[0]} 👋</h1>
-          <p className="text-sm text-muted">
-            {isNew ? "Let's set up your first session." : today?.attempted ? `${today.attempted} question${today.attempted === 1 ? "" : "s"} solved today. Keep going.` : "No questions yet today — a short session keeps the streak alive."}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <LinkButton href="/practice/" variant="secondary"><PenLine className="h-4 w-4" /> Continue practising</LinkButton>
-          <LinkButton href="/mocks/"><Timer className="h-4 w-4" /> Start a mock</LinkButton>
-        </div>
+    <div className="space-y-5">
+      {params.get("passwordUpdated") ? <p className="rounded-2xl bg-success-soft px-4 py-3 text-sm text-success">Your password was updated.</p> : null}
+      {startError ? <p className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">{startError}</p> : null}
+      <div>
+        <p className="label text-inf-300">{dateLabel} · {examLabel(exam)}</p>
+        <h1 className="h1 mt-1.5">{title}</h1>
       </div>
 
-      {o.openMocks.map((m) => (
-        <Link key={m.id} href={`/exam/?id=${m.id}`} className="flex items-center gap-3 rounded-2xl border border-primary/40 bg-primary-soft p-4 hover:border-primary">
-          <PlayCircle className="h-5 w-5 text-inf-300" />
-          <span className="flex-1 text-sm font-semibold">Resume: {m.title}</span>
-          <span className="text-xs text-muted">ends {formatDateTime(m.deadline)}</span>
-        </Link>
-      ))}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        {/* Countdown + today's goal */}
+        <section className="relative flex items-center overflow-hidden rounded-[32px] bg-gradient-to-br from-[#0d2170] via-navy to-[#0a1446] p-6 sm:p-8">
+          <div className="halftone pointer-events-none absolute -right-8 -top-8 h-44 w-44 text-navy-400/25 [mask-image:radial-gradient(circle,black,transparent_70%)]" />
+          <div className="relative flex w-full flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-8">
+            <WavyRing value={goalPct} size={176} track="rgba(238,241,251,0.16)">
+              <div className="num text-[44px] font-extrabold leading-none text-white">{goalPct}<span className="text-xl">%</span></div>
+              <div className="mt-1 text-[11px] font-semibold text-navy-200">of today&apos;s goal</div>
+            </WavyRing>
+            <div className="min-w-0 flex-1 text-center sm:text-left">
+              <p className="label text-navy-200">{examLabel(exam)} countdown</p>
+              {weeks !== null ? (
+                <h2 className="mt-2 font-display text-[28px] font-extrabold leading-[1.05] tracking-[-0.02em] text-white sm:text-[34px]">
+                  {daysLeft! <= 14 ? `${daysLeft} day${daysLeft === 1 ? "" : "s"}` : `About ${weeks} weeks`} to {examLabel(exam)}
+                </h2>
+              ) : (
+                <h2 className="mt-2 font-display text-[28px] font-extrabold leading-[1.05] tracking-[-0.02em] text-white">Set your exam date</h2>
+              )}
+              <p className="mt-2 text-[13px] text-navy-100/80">
+                {goalDone}/{goal} questions today ·{" "}
+                <label className="inline-flex items-center gap-1">
+                  goal
+                  <select
+                    aria-label="Daily question goal"
+                    value={goal}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setDailyGoal(v);
+                      setGoal(v);
+                    }}
+                    className="cursor-pointer rounded-full bg-white/10 px-2 py-0.5 text-[12px] font-semibold text-white outline-none hover:bg-white/15"
+                  >
+                    {GOAL_OPTIONS.map((g) => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                </label>
+                {weeks === null ? <> · <Link href="/settings/" className="font-semibold text-white underline underline-offset-4">Add date</Link></> : null}
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
+                <span className="chip border-transparent bg-amber-300 px-3 py-1.5 text-[12px] font-bold text-ink-950"><Flame size={13} /> {streak} day streak</span>
+                <span className="chip border-transparent bg-white/10 px-3 py-1.5 text-[12px] text-white"><Timer size={13} /> {o.mockCount} mock{o.mockCount === 1 ? "" : "s"}</span>
+                <span className="chip border-transparent bg-white/10 px-3 py-1.5 text-[12px] text-white"><Target size={13} /> {stats.attempted ? `${stats.accuracy}% accuracy` : "No attempts yet"}</span>
+              </div>
+              <div className="mt-5">
+                <div className="mb-1.5 flex justify-between text-[11px] font-semibold text-navy-200">
+                  <span>Overall accuracy</span>
+                  <span className="num">{stats.correct}/{stats.attempted} correct</span>
+                </div>
+                <WavyProgress value={stats.attempted ? stats.accuracy : 0} color="#EEF1FB" track="rgba(238,241,251,0.18)" />
+              </div>
+            </div>
+          </div>
+        </section>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Questions attempted" value={stats.attempted} hint={stats.unattempted ? `${stats.unattempted} skipped in mocks` : undefined} icon={<Target className="h-4 w-4" />} />
-        <StatCard label="Overall accuracy" value={stats.attempted ? `${stats.accuracy}%` : "—"} hint={stats.attempted ? `${stats.correct} correct · ${stats.incorrect} wrong` : "Attempt a question to start"} icon={<CheckCircle2 className="h-4 w-4" />} tone="success" />
-        <StatCard label="Mock tests completed" value={o.mockCount} icon={<Timer className="h-4 w-4" />} tone="blue" />
-        <StatCard label="Practice streak" value={`${streak} day${streak === 1 ? "" : "s"}`} hint={streak ? "Practise today to extend it" : "Solve one question to begin"} icon={<Flame className="h-4 w-4" />} tone="warning" />
+        <div className="flex flex-col gap-4">
+          {o.openMocks.length ? (
+            o.openMocks.map((m) => (
+              <Link key={m.id} href={`/exam/?id=${m.id}`} className="card-hi flex items-center gap-4 p-5 transition hover:bg-ink-700">
+                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-inf/20 text-inf-300"><PlayCircle size={20} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="label block text-inf-300">Right now</span>
+                  <span className="block truncate font-semibold text-white">Resume {m.title}</span>
+                  <span className="text-xs text-muted">ends {formatDateTime(m.deadline)}</span>
+                </span>
+              </Link>
+            ))
+          ) : (
+            <div className="card-hi flex items-center gap-4 p-5">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-navy-400/15 text-navy-300"><CalendarDays size={20} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="label block text-navy-300">Right now</span>
+                <span className="block font-semibold text-white">{goalPct >= 100 ? "Today's goal is done" : "Your day is open"}</span>
+                <span className="text-xs text-muted">{goalPct >= 100 ? "Anything extra is a bonus." : `${goal - goalDone} questions to hit your goal.`}</span>
+              </span>
+              <LinkButton href="/practice/" size="sm">Practise</LinkButton>
+            </div>
+          )}
+
+          <div className="card-hi p-5">
+            <p className="label text-navy-300">Focus today</p>
+            <div className="mt-2 flex items-end gap-2">
+              <span className="num text-[46px] font-extrabold leading-none text-white">{goalDone}</span>
+              <span className="pb-1.5 text-sm text-muted">question{goalDone === 1 ? "" : "s"} · {todayCorrect} correct</span>
+            </div>
+            <WavyProgress value={goalPct} className="mt-3" />
+            <p className="mt-2 text-xs text-muted">{goalPct >= 100 ? "Goal reached." : `${goal - goalDone} left to your ${goal}-question goal`}</p>
+          </div>
+
+          <Link href="/mocks/" className="group rounded-[28px] bg-inf/15 p-5 transition hover:bg-inf/20">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="label text-inf-300">Mock test</p>
+                <p className="mt-1 font-semibold text-white">Full mock · from past papers</p>
+                <p className="mt-0.5 text-xs text-muted">Timed like the real exam, with a full breakdown after.</p>
+              </div>
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-inf text-white transition-transform group-hover:translate-x-0.5"><ArrowRight size={18} /></span>
+            </div>
+          </Link>
+        </div>
       </div>
 
       {isNew ? (
@@ -100,33 +186,46 @@ function Dashboard() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-inf-300" /> Recommended for you</CardTitle>
-            <Link href="/analytics/" className="text-xs text-muted hover:text-fg">Why?</Link>
+            <CardTitle className="flex items-center gap-2.5">
+              <span className="grid size-9 place-items-center rounded-xl bg-ink-700 text-navy-300"><CalendarDays className="h-4 w-4" /></span>
+              Today&apos;s plan
+            </CardTitle>
+            <Link href="/analytics/" className="text-xs text-muted hover:text-fg">Why these?</Link>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {weak.length ? (
-              weak.map((w) => (
-                <div key={w.chapterId} className="flex flex-col gap-3 rounded-xl border border-line p-4 sm:flex-row sm:items-center">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-warning-soft text-warning"><TrendingDown className="h-4 w-4" /></span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">Focus on {w.chapter}</p>
-                    <p className="text-xs text-muted">{w.suggestion}</p>
-                  </div>
-                  <Button size="sm" disabled={pending !== null} onClick={() => practise(w.chapterId, { exam, chapter: w.chapterId, difficulty: w.accuracy < 40 ? "easy" : null, count: w.accuracy < 40 ? 15 : 10, title: `Focus: ${w.chapter}` })}>
-                    {pending === w.chapterId ? "…" : "Practise"}
-                  </Button>
-                </div>
-              ))
-            ) : (
-              <div className="rounded-xl border border-dashed border-line-strong p-4 text-sm text-muted">
-                {stats.attempted < 3 ? "Attempt a few questions and Kvest will start spotting chapters that need attention." : "No weak chapters detected right now. Try a mixed session or a mock to keep it that way."}
-                <div className="mt-3">
-                  <Button size="sm" disabled={pending !== null} onClick={() => practise("mixed", { exam, count: 10, pool: stats.attempted ? "unattempted" : "all", title: "Mixed practice" })}>
-                    {pending === "mixed" ? "Preparing…" : <>Start a mixed 10-question session <ArrowRight className="h-4 w-4" /></>}
-                  </Button>
-                </div>
-              </div>
-            )}
+          <CardContent>
+            <p className="label mb-3 flex items-center gap-1.5"><Sparkles className="h-3 w-3 text-inf-300" /> Suggestions · optional</p>
+            <div className="flex flex-col items-start gap-2">
+              {weak.map((w) => (
+                <button
+                  key={w.chapterId}
+                  type="button"
+                  disabled={pending !== null}
+                  onClick={() => practise(w.chapterId, { exam, chapter: w.chapterId, difficulty: w.accuracy < 40 ? "easy" : null, count: w.accuracy < 40 ? 15 : 10, title: `Focus: ${w.chapter}` })}
+                  className="flex max-w-full items-center gap-2 rounded-full bg-ink-800 py-2 pl-3 pr-4 text-left text-[13px] text-fg transition hover:bg-ink-700 disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4 shrink-0 text-inf-300" />
+                  <span className="truncate">
+                    <span className="font-semibold text-white">{w.chapter}</span>
+                    <span className="text-muted"> · {pending === w.chapterId ? "preparing…" : `${w.accuracy}% accuracy, ${w.accuracy < 40 ? "15 easy questions" : "10 questions"}`}</span>
+                  </span>
+                </button>
+              ))}
+              <button
+                type="button"
+                disabled={pending !== null}
+                onClick={() => practise("mixed", { exam, count: 10, pool: stats.attempted ? "unattempted" : "all", title: "Mixed practice" })}
+                className="flex items-center gap-2 rounded-full bg-ink-800 py-2 pl-3 pr-4 text-[13px] transition hover:bg-ink-700 disabled:opacity-50"
+              >
+                <Plus className="h-4 w-4 text-inf-300" />
+                <span className="font-semibold text-white">Mixed session</span>
+                <span className="text-muted">· {pending === "mixed" ? "preparing…" : "10 new questions"}</span>
+              </button>
+            </div>
+            {!weak.length ? (
+              <p className="mt-4 text-xs text-muted">
+                {stats.attempted < 3 ? "Attempt a few questions and Kvest will start suggesting chapters that need attention." : "No weak chapters right now. A mixed session or a mock keeps it that way."}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
 

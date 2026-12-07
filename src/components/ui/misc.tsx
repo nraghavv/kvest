@@ -31,10 +31,17 @@ export function difficultyTone(d: string): Tone {
 
 export function Progress({ value, className, tone = "primary" }: { value: number; className?: string; tone?: "primary" | "success" | "danger" | "warning" | "blue" }) {
   const color = { primary: "bg-inf", success: "bg-emerald-400", danger: "bg-inf-400", warning: "bg-amber-400", blue: "bg-navy-400" }[tone];
+  const dot = { primary: "bg-inf", success: "bg-emerald-400", danger: "bg-inf-400", warning: "bg-amber-400", blue: "bg-navy-400" }[tone];
   const v = Math.max(0, Math.min(100, value));
+  // Material-style linear indicator: active segment, gap, track, stop dot.
   return (
-    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-ink-700", className)} role="progressbar" aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100}>
-      <div className={cn("h-full rounded-full transition-[width] duration-500", color)} style={{ width: `${v}%` }} />
+    <div className={cn("flex h-1.5 w-full items-center gap-1", className)} role="progressbar" aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100}>
+      {v > 0 ? <div className={cn("h-full shrink-0 rounded-full transition-[width] duration-500", color)} style={{ width: `calc(${v}% - 2px)` }} /> : null}
+      {v < 100 ? (
+        <div className="relative h-full flex-1 rounded-full bg-ink-600">
+          <span className={cn("absolute right-0.5 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full", dot)} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -68,12 +75,12 @@ export function EmptyState({ icon, title, description, action, className }: { ic
 
 export function StatCard({ label, value, hint, icon, tone = "blue" }: { label: string; value: React.ReactNode; hint?: React.ReactNode; icon?: React.ReactNode; tone?: Tone }) {
   return (
-    <div className="card p-5 transition-colors hover:border-navy-400/40">
+    <div className="card-hi p-5">
       <div className="flex items-center gap-2.5">
-        {icon ? <span className={cn("grid h-7 w-7 place-items-center rounded-lg [&_svg]:h-3.5 [&_svg]:w-3.5", iconTones[tone])}>{icon}</span> : null}
+        {icon ? <span className={cn("grid h-8 w-8 place-items-center rounded-full [&_svg]:h-4 [&_svg]:w-4", iconTones[tone])}>{icon}</span> : null}
         <span className="label">{label}</span>
       </div>
-      <div className="num mt-4 text-[34px] font-extrabold leading-none text-white">{value}</div>
+      <div className="num mt-4 text-[32px] font-extrabold leading-none text-white">{value}</div>
       {hint ? <div className="mt-2 text-xs text-muted">{hint}</div> : null}
     </div>
   );
