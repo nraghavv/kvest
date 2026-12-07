@@ -123,15 +123,16 @@ export default function AdminMocksPage() {
             onSubmit={async (fd) => {
               const url = String(fd.get("hook") ?? "").trim();
               if (url.startsWith("•")) return "Already saved. Paste a new URL to replace it.";
-              if (url && !/^https:\/\/api\.vercel\.com\/v1\/integrations\/deploy\/|^https:\/\//.test(url)) throw new Error("Paste the full https:// deploy hook URL");
+              const urls = url.split(/[\s,]+/).filter(Boolean);
+              if (urls.some((u) => !/^https:\/\//.test(u))) throw new Error("Paste full https:// deploy hook URLs, separated by commas");
               const { error } = await sb().from("app_settings").upsert({ key: "deploy_hook_url", value: url });
               if (error) throw new Error(error.message);
               await reload();
               return url ? "Saved. Use “Rebuild site now” whenever you add questions." : "Removed.";
             }}
           >
-            <Field label="Deploy hook URL" htmlFor="hook" hint="Stored privately in the database; only admins can read it.">
-              <Input id="hook" name="hook" type="text" placeholder="https://api.vercel.com/v1/integrations/deploy/…" defaultValue={data.settings.deploy_hook_url ? "••••••• (saved)" : ""} onFocus={(e) => { if (e.currentTarget.value.startsWith("•")) e.currentTarget.value = ""; }} />
+            <Field label="Deploy hook URLs" htmlFor="hook" hint="One per host (Vercel, Cloudflare Pages), separated by commas. Stored privately; only admins can read it.">
+              <Input id="hook" name="hook" type="text" placeholder="https://api.vercel.com/v1/integrations/deploy/…, https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/…" defaultValue={data.settings.deploy_hook_url ? "••••••• (saved)" : ""} onFocus={(e) => { if (e.currentTarget.value.startsWith("•")) e.currentTarget.value = ""; }} />
             </Field>
           </SubmitForm>
         </CardContent>

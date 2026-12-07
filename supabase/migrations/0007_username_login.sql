@@ -76,3 +76,33 @@ begin
 end; $$;
 revoke all on function public.admin_reset_password(text, text) from public, anon;
 grant execute on function public.admin_reset_password(text, text) to authenticated;
+
+-- "Rebuild site now" can trigger several hosts at once (e.g. Vercel + Cloudflare Pages):
+-- app_settings.deploy_hook_url may hold several URLs separated by commas, spaces or new lines.
+create or replace function public.request_site_rebuild()
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  hooks text;
+  h text;
+  sent int := 0;
+begin
+  perform public.kv_require_admin();
+  select value into hooks from public.app_settings where key = 'deploy_hook_url';
+  if hooks is null or btrim(hooks) = '' then
+    return 'No deploy hook configured. Add one in Content manager → Publishing.';
+  end if;
+  foreach h in array regexp_split_to_array(btrim(hooks), '[\s,]+') loop
+    continue when h = '';
+    begin
+      execute 'select net.http_post(url := $1, body := ''{}''::jsonb)' using h;
+      sent := sent + 1;
+    exception when others then
+      return 'Could not call a deploy hook (is the pg_net extension enabled?): ' || sqlerrm;
+    end;
+  end loop;
+  insert into public.app_settings (key, value) values ('last_rebuild_request', now()::text)
+  on conflict (key) do update set value = excluded.value;
+  return 'Rebuild requested on ' || sent || ' host' || case when sent = 1 then '' else 's' end || '. New content will be live in a few minutes.';
+end; $$;
+revoke all on function public.request_site_rebuild() from public, anon;
+grant execute on function public.request_site_rebuild() to authenticated;

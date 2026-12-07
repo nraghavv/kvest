@@ -36,7 +36,10 @@ Browser ── static HTML/JS + question bank JSON ──▶ CDN (Vercel / Cloud
 
 ## Set up (free)
 
-1. **Import the repo** into Vercel (framework: Next.js — the static export is detected automatically). Cloudflare Pages works too: build command `npm run build`, output directory `out`.
+1. **Import the repo** into Vercel (framework: Next.js — the static export is detected automatically).
+   Kvest runs on **Vercel and Cloudflare Pages at the same time**, from the same repo. Use Cloudflare Pages as the address you give students (static requests and bandwidth are free and unlimited there) and keep Vercel for previews and as a backup.
+   *Cloudflare Pages setup:* Workers & Pages → Create → Pages → Connect to Git → `kvest`. Framework preset **None**, build command `npm run build`, output directory `out`, production branch `main`. Add the same environment variables as Vercel: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `POSTGRES_URL_NON_POOLING` (needed to export the question bank at build time). Node version comes from `.nvmrc`.
+   *Rebuild both on publish:* create a deploy hook on each host and paste both URLs, comma separated, in `/admin` → Mocks & publishing.
 2. **Create the database.** Vercel project → *Storage* → *Create Database* → *Supabase* (Free) → connect it. (Or create a project at supabase.com and set the variables from `.env.example`.)
 3. **Turn off email confirmation (required).** Supabase → *Authentication* → *Sign In / Providers* → *Email* → disable **Confirm email**, and keep **Allow new users to sign up** on. Students register with **their own email or a username**, plus a password, and are signed in immediately; Kvest never sends email. (Internally, username accounts use `<username>@users.kvest-ochre.vercel.app` because Supabase needs an email field. Never change that domain once students exist.)
 4. Forgotten passwords: there is no email reset. An admin resets them in `/admin` → *Reset a student's password*; students can change their own password in Settings.
