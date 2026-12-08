@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, CloudOff, CloudUpload, Delete, Grid3x3, Loader2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, CloudOff, CloudUpload, Delete, Grid3x3, Loader2, Moon, Sun, X } from "lucide-react";
 import { Html } from "@/components/html";
 import { LogoMark } from "@/components/logo";
 import { api } from "@/lib/api";
@@ -40,7 +40,7 @@ const LEGEND: { s: QState; label: string }[] = [
 function StateChip({ state, small, children }: { state: QState; small?: boolean; children: React.ReactNode }) {
   const size = small ? "h-6 min-w-7 text-[11px]" : "h-9 w-11 text-[13px]";
   const base = cn("relative inline-flex shrink-0 items-center justify-center px-1 font-bold tabular", size);
-  if (state === "not_visited") return <span className={cn(base, "rounded border border-slate-300 bg-white text-slate-700")}>{children}</span>;
+  if (state === "not_visited") return <span className={cn(base, "rounded border border-slate-300 bg-[var(--nta-surface)] text-slate-700")}>{children}</span>;
   if (state === "not_answered")
     return <span className={cn(base, "bg-[#e5492f] text-white")} style={{ clipPath: "polygon(0 0,100% 0,100% 68%,82% 100%,18% 100%,0 68%)" }}>{children}</span>;
   if (state === "answered")
@@ -50,7 +50,7 @@ function StateChip({ state, small, children }: { state: QState; small?: boolean;
     <span className={cn(base, circle, "min-w-0 rounded-full bg-[#6b3fa0] px-0 text-white")}>
       {children}
       {state === "answered_marked" ? (
-        <span className={cn("absolute -bottom-0.5 -right-0.5 grid place-items-center rounded-full bg-[#2e9e47] ring-2 ring-white", small ? "size-2.5" : "size-3.5")}>
+        <span className={cn("absolute -bottom-0.5 -right-0.5 grid place-items-center rounded-full bg-[#2e9e47] ring-2 ring-[var(--nta-surface)]", small ? "size-2.5" : "size-3.5")}>
           <Check className={small ? "h-2 w-2" : "h-2.5 w-2.5"} strokeWidth={4} />
         </span>
       ) : null}
@@ -85,7 +85,7 @@ function NtaOptions({ qtype, options, value, onChange, disabled }: {
             disabled={disabled}
             onClick={() => toggle(o.label)}
             className={cn("flex w-full items-start gap-3 rounded border px-3 py-2.5 text-left transition-colors",
-              on ? "border-[#2f6fb5] bg-[#eaf2fb]" : "border-slate-200 bg-white/90 hover:border-slate-300 hover:bg-slate-50")}
+              on ? "border-[#2f6fb5] bg-[var(--nta-chosen)]" : "border-slate-200 bg-[var(--nta-surface)] hover:border-slate-300 hover:bg-slate-50")}
           >
             <span className={cn("mt-1 grid size-[18px] shrink-0 place-items-center border-2", qtype === "single" ? "rounded-full" : "rounded-sm", on ? "border-[#2f6fb5]" : "border-slate-400")}>
               {on ? <span className={cn("bg-[#2f6fb5]", qtype === "single" ? "size-2 rounded-full" : "size-2.5 rounded-[1px]")} /> : null}
@@ -121,27 +121,27 @@ function NumericPad({ value, onChange, disabled }: { value: string; onChange: (v
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/[^0-9.\-]/g, "").slice(0, 12))}
         placeholder="Enter your answer"
-        className="h-11 w-full rounded border-2 border-slate-300 bg-white px-3 font-mono text-lg text-slate-900 tabular focus:border-[#2f6fb5] focus:outline-none"
+        className="h-11 w-full rounded border-2 border-slate-300 bg-[var(--nta-surface)] px-3 font-mono text-lg text-slate-900 tabular focus:border-[#2f6fb5] focus:outline-none"
       />
       <div className="mt-2 grid grid-cols-3 gap-1.5 rounded border border-slate-200 bg-slate-50 p-2">
-        <button type="button" onClick={() => press("back")} className="col-span-3 flex h-9 items-center justify-center gap-1.5 rounded border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-100">
+        <button type="button" onClick={() => press("back")} className="col-span-3 flex h-9 items-center justify-center gap-1.5 rounded border border-slate-300 bg-[var(--nta-surface)] text-[13px] font-semibold text-slate-700 hover:bg-slate-100">
           <Delete className="h-4 w-4" /> Backspace
         </button>
         {keys.map((k) => (
-          <button key={k} type="button" onClick={() => press(k)} className="h-10 rounded border border-slate-300 bg-white font-mono text-base font-bold text-slate-800 hover:bg-slate-100 active:bg-slate-200">
+          <button key={k} type="button" onClick={() => press(k)} className="h-10 rounded border border-slate-300 bg-[var(--nta-surface)] font-mono text-base font-bold text-slate-800 hover:bg-slate-100 active:bg-slate-200">
             {k}
           </button>
         ))}
-        <button type="button" onClick={() => press("clear")} className="col-span-3 h-9 rounded border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 hover:bg-slate-100">Clear All</button>
+        <button type="button" onClick={() => press("clear")} className="col-span-3 h-9 rounded border border-slate-300 bg-[var(--nta-surface)] text-[13px] font-semibold text-slate-700 hover:bg-slate-100">Clear All</button>
       </div>
     </div>
   );
 }
 
 /** Faint diagonal watermark tiled behind the question, like the NTA test screen. */
-function Watermark({ text }: { text: string }) {
+function Watermark({ text, dark }: { text: string; dark?: boolean }) {
   const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='340' height='200'><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' transform='rotate(-28 170 100)' font-family='Arial, sans-serif' font-size='17' font-weight='700' fill='#0f172a' fill-opacity='0.055'>${esc}</text></svg>`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='340' height='200'><text x='50%' y='50%' text-anchor='middle' dominant-baseline='middle' transform='rotate(-28 170 100)' font-family='Arial, sans-serif' font-size='17' font-weight='700' fill='${dark ? "#e6e9f5" : "#0f172a"}' fill-opacity='${dark ? 0.045 : 0.055}'>${esc}</text></svg>`;
   return (
     <div
       aria-hidden
@@ -169,6 +169,20 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
   const candidate = profile?.display_name || "Candidate";
   const watermark = `${profile?.username ?? profile?.email ?? candidate} · KVEST · ${attemptId.slice(0, 8).toUpperCase()}`;
   const storageKey = `kvest-mock-${attemptId}`;
+  // Light by default: it matches the real NTA screen. Dark is for long practice sessions.
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    try {
+      setDark(localStorage.getItem("kvest-exam-theme") === "dark");
+    } catch {}
+  }, []);
+  const toggleTheme = () =>
+    setDark((d) => {
+      try {
+        localStorage.setItem("kvest-exam-theme", d ? "light" : "dark");
+      } catch {}
+      return !d;
+    });
   const offset = useRef(serverNow - Date.now());
   const [idx, setIdx] = useState(() => {
     const i = questions.findIndex((q) => (initial[q.id]?.state ?? "not_visited") === "not_visited");
@@ -389,7 +403,7 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
       <div className="scrollbar-thin mt-3 flex-1 space-y-4 overflow-y-auto pr-1">
         {sections.map((sec) => (
           <div key={sec.name + sec.first}>
-            <p className="mb-2 rounded bg-[#091953] px-2 py-1 text-[12px] font-bold uppercase tracking-wide text-white">{sec.name}</p>
+            <p className="mb-2 rounded bg-[var(--nta-bar)] px-2 py-1 text-[12px] font-bold uppercase tracking-wide text-white">{sec.name}</p>
             <p className="mb-2 text-[11px] font-semibold text-slate-500">Choose a question</p>
             <div className="grid grid-cols-5 gap-2">
               {questions.slice(sec.first, sec.first + sec.count).map((x, j) => {
@@ -418,9 +432,9 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
   );
 
   return (
-    <div className="nta flex h-dvh flex-col overflow-hidden bg-white text-slate-800" onContextMenu={(e) => e.preventDefault()}>
+    <div className={cn("nta flex h-dvh flex-col overflow-hidden bg-[var(--nta-surface)] text-slate-800", dark && "nta-dark")} onContextMenu={(e) => e.preventDefault()}>
       {/* Header */}
-      <header className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 py-2 sm:px-5">
+      <header className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-[var(--nta-surface)] px-3 py-2 sm:px-5">
         <LogoMark className="h-8 w-8 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-bold text-slate-900 sm:text-sm">{title}</p>
@@ -430,20 +444,32 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
           </p>
         </div>
         <div className="hidden items-center gap-2.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 md:flex">
-          <span className="grid size-8 place-items-center rounded bg-[#091953] text-xs font-bold text-white">{candidate.charAt(0).toUpperCase()}</span>
+          <span className="grid size-8 place-items-center rounded bg-[var(--nta-bar)] text-xs font-bold text-white">{candidate.charAt(0).toUpperCase()}</span>
           <div className="text-[11px] leading-tight">
             <p className="text-slate-500">Candidate</p>
             <p className="max-w-[160px] truncate font-semibold text-slate-900">{candidate}</p>
           </div>
         </div>
-        <div role="timer" aria-live="off" className={cn("shrink-0 rounded-md px-2.5 py-1.5 text-right leading-tight", lowTime ? "bg-red-600 text-white" : "bg-[#091953] text-white")}>
+        <div className="flex shrink-0 flex-col items-end gap-0.5">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-pressed={dark}
+            title={dark ? "Switch to light mode (matches the real NTA screen)" : "Switch to dark mode (easier on the eyes)"}
+            className="flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-[var(--nta-surface)] px-2.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            <span className="hidden sm:inline">{dark ? "Light" : "Dark"}</span>
+          </button>
+        </div>
+        <div role="timer" aria-live="off" className={cn("shrink-0 rounded-md px-2.5 py-1.5 text-right leading-tight", lowTime ? "bg-red-600 text-white" : "bg-[var(--nta-bar)] text-white")}>
           <p className="text-[10px] uppercase tracking-wide opacity-80">Time left</p>
           <p className="font-mono text-sm font-bold tabular sm:text-base">{clock(remaining)}</p>
         </div>
       </header>
 
       {/* Section tabs */}
-      <div className="flex shrink-0 items-center gap-1 bg-[#091953] px-2 sm:px-4">
+      <div className="flex shrink-0 items-center gap-1 bg-[var(--nta-bar)] px-2 sm:px-4">
         <div className="scrollbar-thin flex min-w-0 flex-1 gap-1 overflow-x-auto py-1.5">
           {sections.map((sec, i) => (
             <button
@@ -464,10 +490,16 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
         </button>
       </div>
 
+      {dark ? (
+        <p className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 py-1.5 text-center text-[11.5px] text-slate-600">
+          Dark mode is for practice. The real NTA screen is bright, so take a few mocks in light mode before the exam.
+        </p>
+      ) : null}
+
       {/* Body: question (scrolls) + palette (fixed width) */}
       <div className="flex min-h-0 flex-1">
         <main className="relative min-w-0 flex-1 overflow-y-auto">
-          <Watermark text={watermark} />
+          <Watermark text={watermark} dark={dark} />
           <div key={q.id} className="relative z-10 mx-auto max-w-4xl px-4 py-4 sm:px-6">
             <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 pb-2">
               <span className="text-[15px] font-bold text-slate-900">Question {idx + 1}:</span>
@@ -482,7 +514,7 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
               <Html html={q.statementHtml} className="text-[15.5px]" />
               {q.image_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={q.image_url} alt="Question figure" className="mt-4 max-h-80 max-w-full rounded border border-slate-200 bg-white object-contain" />
+                <img src={q.image_url} alt="Question figure" className="mt-4 max-h-80 max-w-full rounded border border-slate-200 bg-[var(--nta-surface)] object-contain" />
               ) : null}
             </div>
             <div className="mt-5">
@@ -506,7 +538,7 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
           <button type="button" className="nta-btn bg-[#f0952b] text-white hover:bg-[#de8420]" disabled={submitting || !answeredNow} title={answeredNow ? undefined : "Choose an answer first"} onClick={() => commit("answered_marked", 1)}>
             <span className="sm:hidden">Save &amp; Mark</span><span className="hidden sm:inline">Save &amp; Mark for Review</span>
           </button>
-          <button type="button" className="nta-btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50" disabled={submitting || !answeredNow} onClick={() => { updateResponse({}); commit("not_answered", 0); }}>
+          <button type="button" className="nta-btn border border-slate-300 bg-[var(--nta-surface)] text-slate-800 hover:bg-slate-50" disabled={submitting || !answeredNow} onClick={() => { updateResponse({}); commit("not_answered", 0); }}>
             Clear Response
           </button>
           <button type="button" className="nta-btn bg-[#2f6fb5] text-white hover:bg-[#285f9c]" disabled={submitting} onClick={() => commit(answeredNow ? "answered_marked" : "marked", 1)}>
@@ -514,10 +546,10 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
           </button>
         </div>
         <div className="mt-2 flex items-center gap-2">
-          <button type="button" className="nta-btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50" onClick={() => go(idx - 1)} disabled={idx === 0}>
+          <button type="button" className="nta-btn border border-slate-300 bg-[var(--nta-surface)] text-slate-800 hover:bg-slate-50" onClick={() => go(idx - 1)} disabled={idx === 0}>
             <ChevronLeft className="h-4 w-4" /> Back
           </button>
-          <button type="button" className="nta-btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50" onClick={() => go(idx + 1)} disabled={idx === questions.length - 1}>
+          <button type="button" className="nta-btn border border-slate-300 bg-[var(--nta-surface)] text-slate-800 hover:bg-slate-50" onClick={() => go(idx + 1)} disabled={idx === questions.length - 1}>
             Next <ChevronRight className="h-4 w-4" />
           </button>
           <button type="button" className="nta-btn ml-auto bg-[#2e9e47] px-6 text-white hover:bg-[#278a3d]" onClick={() => setConfirm(true)} disabled={submitting}>
@@ -530,7 +562,7 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
       {paletteOpen ? (
         <div className="fixed inset-0 z-40 lg:hidden">
           <button className="absolute inset-0 bg-black/40" aria-label="Close palette" onClick={() => setPaletteOpen(false)} />
-          <div className="absolute bottom-0 left-0 right-0 max-h-[85dvh] rounded-t-2xl bg-white p-4 shadow-2xl animate-rise">
+          <div className="absolute bottom-0 left-0 right-0 max-h-[85dvh] rounded-t-2xl bg-[var(--nta-surface)] p-4 shadow-2xl animate-rise">
             <div className="mb-3 flex items-center justify-between">
               <p className="font-bold text-slate-900">Question palette</p>
               <button type="button" onClick={() => setPaletteOpen(false)} aria-label="Close" className="rounded p-1 text-slate-600 hover:bg-slate-100"><X className="h-5 w-5" /></button>
@@ -544,7 +576,7 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
       {confirm || submitting ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50 animate-fade" />
-          <div role="dialog" aria-modal="true" aria-labelledby="submit-title" className="relative w-full max-w-md rounded-lg bg-white p-6 text-slate-800 shadow-2xl animate-rise">
+          <div role="dialog" aria-modal="true" aria-labelledby="submit-title" className="relative w-full max-w-md rounded-lg bg-[var(--nta-surface)] p-6 text-slate-800 shadow-2xl animate-rise">
             {submitting ? (
               <div className="py-6 text-center">
                 <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#2f6fb5]" />
@@ -578,7 +610,7 @@ export function ExamRunner({ attemptId, title, questions, initial, deadline, ser
                   </p>
                 ) : null}
                 <div className="mt-6 flex justify-end gap-2">
-                  <button type="button" className="nta-btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50" onClick={() => setConfirm(false)}>Keep working</button>
+                  <button type="button" className="nta-btn border border-slate-300 bg-[var(--nta-surface)] text-slate-800 hover:bg-slate-50" onClick={() => setConfirm(false)}>Keep working</button>
                   <button type="button" className="nta-btn bg-[#2e9e47] text-white hover:bg-[#278a3d]" onClick={() => doSubmit(false)}>Submit test</button>
                 </div>
               </>

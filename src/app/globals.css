@@ -256,10 +256,36 @@
 .fab:active { transform: scale(0.95); }
 
 /* NTA-style exam screen (light, like the real CBT) */
-.nta { color-scheme: light; font-family: var(--font-text), Arial, sans-serif; font-feature-settings: normal; }
+.nta { --nta-surface: #ffffff; --nta-chosen: #eaf2fb; --nta-bar: #091953; color-scheme: light; font-family: var(--font-text), Arial, sans-serif; font-feature-settings: normal; }
 .nta, .nta * { font-feature-settings: "calt" 0, "liga" 0, "ss01" 0; font-variant-ligatures: none; }
 .nta .qtext { color: #1e293b; line-height: 1.7; }
 .nta .qtext strong { color: #0f172a; }
 .nta-btn { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; border-radius: 4px; padding: 0 14px; font-size: 13px; font-weight: 700; letter-spacing: 0.01em; transition: background-color 0.15s, opacity 0.15s; }
 .nta-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (max-width: 380px) { .nta-btn { padding: 0 8px; font-size: 12px; } }
+
+/* Dark exam mode: remap the slate scale used on the exam screen to the Kvest ink palette */
+.nta.nta-dark {
+  --nta-surface: #0b112b;
+  --nta-chosen: rgba(91, 123, 255, 0.16);
+  --nta-bar: #1a2a78;
+  --color-slate-50: #0f1634;
+  --color-slate-100: #080d22;
+  --color-slate-200: #1f2a57;
+  --color-slate-300: #2c3970;
+  --color-slate-400: #5b6699;
+  --color-slate-500: #8a93b8;
+  --color-slate-600: #a7b0d0;
+  --color-slate-700: #c3c9e2;
+  --color-slate-800: #dde2f2;
+  --color-slate-900: #f1f4fb;
+  --color-green-600: #4ade80;
+  --color-green-700: #4ade80;
+  --color-amber-600: #fbbf24;
+  --color-amber-700: #fbbf24;
+  --color-red-600: #f87171;
+  color-scheme: dark;
+}
+.nta.nta-dark .qtext { color: #dde2f2; }
+.nta.nta-dark .qtext strong { color: #fff; }
+.nta.nta-dark .qtext img { background: #fff; }
