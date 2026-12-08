@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 export type ThemeId = "nta" | "kvest" | "emerald" | "dusk";
 
 export const THEMES: { id: ThemeId; name: string; blurb: string; swatch: [string, string, string]; meta: string }[] = [
-  { id: "nta", name: "NTA", blurb: "Bright and clean, like the real exam screen", swatch: ["#f3f5f9", "#091953", "#2f6fb5"], meta: "#f3f5f9" },
   { id: "kvest", name: "Kvest Night", blurb: "Deep navy with Kvest red", swatch: ["#05081a", "#0f1634", "#ce172c"], meta: "#05081a" },
+  { id: "nta", name: "NTA Light", blurb: "Bright and clean, like the real NTA exam screen", swatch: ["#f3f5f9", "#091953", "#2f6fb5"], meta: "#f3f5f9" },
   { id: "emerald", name: "Emerald Storm", blurb: "Dark green, glowing mint and drifting smoke", swatch: ["#06100e", "#123d31", "#5ee0a8"], meta: "#06100e" },
   { id: "dusk", name: "Crimson Dusk", blurb: "Sunset skyline in crimson and gold", swatch: ["#0f0b0a", "#4a1a10", "#f2b04a"], meta: "#0f0b0a" },
 ];

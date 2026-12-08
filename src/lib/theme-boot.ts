@@ -1,4 +1,4 @@
-export const DEFAULT_THEME = "nta" as const;
+export const DEFAULT_THEME = "kvest" as const;
 export const THEME_KEY = "kvest-theme";
 const KEY = THEME_KEY;
 

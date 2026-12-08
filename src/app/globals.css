@@ -9,9 +9,9 @@
    rounded fields, navigation rail + bottom bar, wavy progress. Themeable.
    Palette: ink #05081A · navy #091953 · red #CE172C · paper #EEF1FB
 ------------------------------------------------------------------- */
-/* ---- Themes: NTA (default, light) · Kvest Night · Emerald Storm · Crimson Dusk ----
+/* ---- Themes: Kvest Night (default) · NTA light · Emerald Storm · Crimson Dusk ----
    Every colour in the app comes from these variables; switch with <html data-theme="…">. */
-:root, [data-theme="nta"] {
+[data-theme="nta"] {
   --logo-bg: #091953; --logo-accent: #ce172c;
   --bg: #f3f5f9; --surface: #ffffff; --surface-2: #f6f8fc; --surface-3: #eef2f8;
   --line: #e2e7f0; --line-strong: #cbd3e1; --fg: #1e293b; --muted: #5b6780; --subtle: #8792a8;
@@ -31,7 +31,7 @@
   --color-slate-300: #475569; --color-slate-400: #64748b;
   color-scheme: light;
 }
-[data-theme="kvest"] {
+html:not([data-theme]), [data-theme="kvest"] {
   --logo-bg: #091953; --logo-accent: #ce172c;
   --bg: #05081a; --surface: #0b112b; --surface-2: #0f1634; --surface-3: #161f45;
   --line: rgba(31, 42, 87, 0.75); --line-strong: #2c3970; --fg: #e6e9f5; --muted: #8a93b8; --subtle: #646d96;

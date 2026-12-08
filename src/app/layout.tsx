@@ -31,11 +31,11 @@ export const metadata: Metadata = {
   icons: { icon: "/icon.svg" },
 };
 
-export const viewport: Viewport = { themeColor: "#f3f5f9" };
+export const viewport: Viewport = { themeColor: "#05081a" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${text.variable} ${GeistMono.variable}`} data-theme="nta" suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${text.variable} ${GeistMono.variable}`} data-theme="kvest" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>

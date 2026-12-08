@@ -35,7 +35,7 @@ export function ThemePicker() {
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2 text-[14px] font-bold text-white">
                 {t.name}
-                {t.id === "nta" ? <span className="chip border-line px-2 py-0.5 text-[10px] text-muted">Default</span> : null}
+                {t.id === "kvest" ? <span className="chip border-line px-2 py-0.5 text-[10px] text-muted">Default</span> : null}
               </span>
               <span className="mt-0.5 block text-[12px] leading-snug text-muted">{t.blurb}</span>
             </span>
