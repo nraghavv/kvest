@@ -269,7 +269,7 @@ function Feature({
 
 function Frame({ children, label }: { children: React.ReactNode; label: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-1.5 shadow-[0_30px_80px_-40px_rgba(9,25,83,0.9)]">
+    <div className="rounded-2xl border border-line bg-surface p-1.5 shadow-[0_30px_80px_-40px_rgba(9,25,83,0.55)]">
       <div className="flex items-center gap-1.5 px-3 py-2">
         <span className="h-2.5 w-2.5 rounded-full bg-surface-3" />
         <span className="h-2.5 w-2.5 rounded-full bg-surface-3" />
@@ -327,7 +327,7 @@ function BankVisual() {
     <Frame label="Question bank">
       <div className="flex flex-wrap gap-1.5">
         {["Physics", "Mechanics", "Rotational Motion", "Hard", "Numerical"].map((c, i) => (
-          <span key={c} className={`rounded-md border px-2 py-1 text-[11px] ${i < 3 ? "border-primary/40 bg-inf text-white" : "border-line text-muted"}`}>{c}</span>
+          <span key={c} className={`rounded-md border px-2 py-1 text-[11px] ${i < 3 ? "border-primary/40 bg-inf text-onfill" : "border-line text-muted"}`}>{c}</span>
         ))}
       </div>
       <div className="mt-3 space-y-2">
@@ -351,10 +351,10 @@ function BankVisual() {
 function PaletteVisual() {
   const states = ["a", "a", "m", "a", "n", "v", "a", "am", "n", "a", "v", "v", "a", "m", "v", "v", "a", "n", "v", "v"];
   const cls: Record<string, string> = {
-    a: "bg-success text-white",
-    m: "bg-primary text-white",
-    am: "bg-primary text-white ring-2 ring-success",
-    n: "bg-danger text-white",
+    a: "bg-success text-onfill",
+    m: "bg-primary text-onfill",
+    am: "bg-primary text-onfill ring-2 ring-success",
+    n: "bg-danger text-onfill",
     v: "bg-surface-2 text-muted",
   };
   return (

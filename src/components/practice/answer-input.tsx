@@ -92,8 +92,8 @@ export function AnswerInput({
                 qtype === "single" ? "rounded-full" : "rounded-md",
                 state === "idle" && "border-line-strong text-muted group-hover:text-fg",
                 state === "chosen" && "border-primary bg-primary text-primary-fg",
-                state === "correct" && "border-success bg-success text-white",
-                state === "wrong" && "border-danger bg-danger text-white"
+                state === "correct" && "border-success bg-success text-onfill",
+                state === "wrong" && "border-danger bg-danger text-onfill"
               )}
             >
               {state === "correct" ? <Check className="h-3.5 w-3.5" /> : state === "wrong" ? <X className="h-3.5 w-3.5" /> : o.label}

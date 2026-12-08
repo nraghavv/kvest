@@ -13,10 +13,10 @@ import {
   YAxis,
 } from "recharts";
 
-// Quanta chart palette
-const VIOLET = "#5B7BFF"; // navy-400 (primary series)
-const LAVENDER = "#26305C"; // track
-const BLUE = "#F0465A"; // red (mock scores)
+import { useCssColors } from "@/lib/theme";
+
+// Chart palette comes from the active theme (resolved to real colours for recharts).
+const PALETTE = { c1: "--chart-1", track: "--chart-track", c2: "--chart-2", ok: "--success", warn: "--warning", bad: "--danger" } as const;
 
 const axis = { stroke: "currentColor", tick: { fill: "currentColor", fontSize: 11 }, tickLine: false, axisLine: false } as const;
 
@@ -44,6 +44,7 @@ function Frame({ height = 240, children }: { height?: number; children: React.Re
 }
 
 export function AccuracyTrendChart({ data }: { data: { label: string; accuracy: number; attempted: number }[] }) {
+  const { c1: VIOLET } = useCssColors(PALETTE);
   return (
     <Frame>
       <LineChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
@@ -58,6 +59,7 @@ export function AccuracyTrendChart({ data }: { data: { label: string; accuracy: 
 }
 
 export function ScoreProgressChart({ data }: { data: { label: string; percent: number }[] }) {
+  const { c2: BLUE } = useCssColors(PALETTE);
   return (
     <Frame>
       <LineChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
@@ -72,7 +74,8 @@ export function ScoreProgressChart({ data }: { data: { label: string; percent: n
 }
 
 export function AccuracyBarChart({ data, height = 240 }: { data: { label: string; accuracy: number; attempted: number }[]; height?: number }) {
-  const color = (v: number) => (v >= 70 ? "#34D399" : v >= 45 ? "#FBBF24" : "#F0465A");
+  const p = useCssColors(PALETTE);
+  const color = (v: number) => (v >= 70 ? p.ok : v >= 45 ? p.warn : p.bad);
   return (
     <Frame height={height}>
       <BarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
@@ -89,6 +92,7 @@ export function AccuracyBarChart({ data, height = 240 }: { data: { label: string
 }
 
 export function ActivityChart({ data }: { data: { label: string; attempted: number; correct: number }[] }) {
+  const { c1: VIOLET, track: LAVENDER } = useCssColors(PALETTE);
   return (
     <Frame height={200}>
       <BarChart data={data} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>

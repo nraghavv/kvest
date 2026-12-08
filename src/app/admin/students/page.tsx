@@ -100,7 +100,7 @@ export default function AdminStudentsPage() {
                   <tr key={s.id} className="border-t border-ink-700/60 hover:bg-ink-800/50">
                     <td className="px-4 py-3">
                       <Link href={`/admin/student/?id=${s.id}`} className="flex items-center gap-3">
-                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-navy text-xs font-bold text-white">{(s.display_name || "?").charAt(0).toUpperCase()}</span>
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-navy text-xs font-bold text-navy-100">{(s.display_name || "?").charAt(0).toUpperCase()}</span>
                         <span className="min-w-0">
                           <span className="flex items-center gap-1.5 font-medium text-white hover:underline">
                             {s.display_name}

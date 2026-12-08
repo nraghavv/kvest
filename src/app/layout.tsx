@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
+import { THEME_BOOT } from "@/lib/theme-boot";
 
 // Gabarito (display) + Rethink Sans (text), self-hosted — same pairing as Quanta.
 const display = localFont({
@@ -30,11 +31,14 @@ export const metadata: Metadata = {
   icons: { icon: "/icon.svg" },
 };
 
-export const viewport: Viewport = { themeColor: "#05081A" };
+export const viewport: Viewport = { themeColor: "#f3f5f9" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${text.variable} ${GeistMono.variable} dark`}>
+    <html lang="en" className={`${display.variable} ${text.variable} ${GeistMono.variable}`} data-theme="nta" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body className="min-h-dvh font-sans">
         <AuthProvider>{children}</AuthProvider>
       </body>

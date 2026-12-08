@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 export function WavyProgress({
   value,
   className,
-  color = "#CE172C",
-  track = "rgba(138,162,255,0.18)",
+  color = "var(--inf)",
+  track = "var(--chart-track)",
   waves = 9,
 }: {
   value: number;
@@ -36,9 +36,9 @@ export function WavyProgress({
       aria-valuemax={100}
     >
       {v < 100 ? (
-        <line x1={Math.min(W - 2, end + gap)} y1={H / 2} x2={W - 2} y2={H / 2} stroke={track} strokeWidth={4} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <line x1={Math.min(W - 2, end + gap)} y1={H / 2} x2={W - 2} y2={H / 2} style={{ stroke: track }} strokeWidth={4} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       ) : null}
-      {v > 0 ? <path d={pts.join(" ")} fill="none" stroke={color} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /> : null}
+      {v > 0 ? <path d={pts.join(" ")} fill="none" style={{ stroke: color }} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /> : null}
     </svg>
   );
 }
@@ -47,8 +47,8 @@ export function WavyProgress({
 export function WavyRing({
   value,
   size = 168,
-  color = "#CE172C",
-  track = "rgba(238,241,251,0.14)",
+  color = "var(--inf)",
+  track = "var(--chart-track)",
   children,
   className,
 }: {
@@ -83,9 +83,9 @@ export function WavyRing({
   return (
     <div className={cn("relative grid shrink-0 place-items-center", className)} style={{ width: size, height: size }}>
       <svg viewBox={`0 0 ${size} ${size}`} className="absolute inset-0" role="progressbar" aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100}>
-        {v === 0 ? <circle cx={c} cy={c} r={R} fill="none" stroke={track} strokeWidth={10} /> : null}
-        {trackPath && v < 100 ? <path d={trackPath} fill="none" stroke={track} strokeWidth={10} strokeLinecap="round" /> : null}
-        {v > 0 ? <path d={pts.join(" ")} fill="none" stroke={color} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" /> : null}
+        {v === 0 ? <circle cx={c} cy={c} r={R} fill="none" style={{ stroke: track }} strokeWidth={10} /> : null}
+        {trackPath && v < 100 ? <path d={trackPath} fill="none" style={{ stroke: track }} strokeWidth={10} strokeLinecap="round" /> : null}
+        {v > 0 ? <path d={pts.join(" ")} fill="none" style={{ stroke: color }} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" /> : null}
       </svg>
       <div className="relative text-center">{children}</div>
     </div>

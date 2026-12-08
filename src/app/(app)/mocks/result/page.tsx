@@ -86,7 +86,7 @@ function Result() {
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-lg font-semibold tracking-tight">Question review</h2>
           {[["all", "All"], ["wrong", "Incorrect"], ["skipped", "Unattempted"], ["correct", "Correct"]].map(([k, l]) => (
-            <button key={k} onClick={() => setFilter(k)} className={`rounded-lg px-3 py-1.5 text-xs ${filter === k ? "bg-inf text-white" : "text-muted hover:bg-surface-2"}`}>{l}</button>
+            <button key={k} onClick={() => setFilter(k)} className={`rounded-lg px-3 py-1.5 text-xs ${filter === k ? "bg-inf text-onfill" : "text-muted hover:bg-surface-2"}`}>{l}</button>
           ))}
         </div>
         {!detail ? <p className="mb-3 text-sm text-muted">Answer-level detail is kept for your 15 most recent attempts.</p> : null}

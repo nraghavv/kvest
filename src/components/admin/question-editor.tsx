@@ -178,7 +178,7 @@ export function QuestionEditor({ syllabus, initial }: { syllabus: Syl[]; initial
             <p className="text-[13px] font-medium">Options <span className="font-normal text-muted">— tick the correct {q.qtype === "single" ? "one" : "ones"}</span></p>
             {q.options.map((o, i) => (
               <div key={o.label} className="flex items-start gap-2">
-                <button type="button" onClick={() => toggleCorrect(o.label)} aria-pressed={q.correct.includes(o.label)} aria-label={`Mark ${o.label} correct`} className={cn("mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border font-mono text-xs font-semibold", q.correct.includes(o.label) ? "border-success bg-success text-white" : "border-line text-muted")}>{o.label}</button>
+                <button type="button" onClick={() => toggleCorrect(o.label)} aria-pressed={q.correct.includes(o.label)} aria-label={`Mark ${o.label} correct`} className={cn("mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border font-mono text-xs font-semibold", q.correct.includes(o.label) ? "border-success bg-success text-onfill" : "border-line text-muted")}>{o.label}</button>
                 <Textarea rows={1} className="min-h-10 font-mono text-[13px]" value={o.body} onChange={(e) => set({ options: q.options.map((x, j) => (j === i ? { ...x, body: e.target.value } : x)) })} />
                 {q.options.length > 2 ? (
                   <button type="button" aria-label="Remove option" onClick={() => {

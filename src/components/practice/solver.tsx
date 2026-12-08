@@ -267,7 +267,7 @@ export function Solver({ sessionId, mode, title, questions, initial, completed =
                 i === idx ? "border-primary text-fg ring-2 ring-primary/25" : "border-line text-muted hover:border-line-strong",
                 visibleResult && r.isCorrect && "border-success/50 bg-success-soft text-success",
                 visibleResult && !r.isCorrect && "border-danger/50 bg-danger-soft text-danger",
-                !visibleResult && (isTest ? hasAnswer(responses[x.id]) : r) && "bg-inf text-white"
+                !visibleResult && (isTest ? hasAnswer(responses[x.id]) : r) && "bg-inf text-onfill"
               )}
             >
               {i + 1}

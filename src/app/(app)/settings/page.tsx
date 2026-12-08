@@ -8,6 +8,7 @@ import { ProfileForm } from "@/components/profile-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/misc";
+import { ThemePicker } from "@/components/theme-picker";
 import { useAuth } from "@/lib/auth-context";
 import { formatDate } from "@/lib/utils";
 
@@ -19,6 +20,10 @@ export default function SettingsPage() {
     <>
       <PageHeader eyebrow="Settings" title="Profile & preferences" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <Card className="lg:col-span-2">
+          <CardHeader><div><CardTitle>Theme</CardTitle><CardDescription>Saved on this device. Mock tests always open in the NTA exam layout.</CardDescription></div></CardHeader>
+          <CardContent><ThemePicker /></CardContent>
+        </Card>
         <Card>
           <CardHeader><div><CardTitle>Preparation profile</CardTitle><CardDescription>Your target exam sets the default for practice, the question bank and mocks.</CardDescription></div></CardHeader>
           <CardContent><ProfileForm profile={profile} submitLabel="Save changes" onSaved={refreshProfile} /></CardContent>

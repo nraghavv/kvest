@@ -19,6 +19,7 @@ import { useStart } from "@/lib/start";
 import { useAsync } from "@/lib/use-async";
 import { formatDateTime } from "@/lib/utils";
 import type { ExamCode } from "@/lib/types";
+import { HeroSheen, ThemeMascot, ThemeTagline } from "@/components/theme-art";
 
 function greeting() {
   const h = Number(new Date().toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
@@ -58,17 +59,22 @@ function Dashboard() {
     <div className="space-y-5">
       {params.get("passwordUpdated") ? <p className="rounded-2xl bg-success-soft px-4 py-3 text-sm text-success">Your password was updated.</p> : null}
       {startError ? <p className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">{startError}</p> : null}
-      <div>
-        <p className="label text-inf-300">{dateLabel} · {examLabel(exam)}</p>
-        <h1 className="h1 mt-1.5">{title}</h1>
+      <div className="flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="label text-inf-300">{dateLabel} · {examLabel(exam)}</p>
+          <h1 className="h1 mt-1.5">{title}</h1>
+          <ThemeTagline />
+        </div>
+        <ThemeMascot className="-mb-3 hidden shrink-0 sm:block" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         {/* Countdown + today's goal */}
-        <section className="relative flex items-center overflow-hidden rounded-[32px] bg-gradient-to-br from-[#0d2170] via-navy to-[#0a1446] p-6 sm:p-8">
+        <section className="relative flex items-center overflow-hidden rounded-[32px] hero bg-gradient-to-br from-[var(--hero-1)] via-[var(--hero-2)] to-[var(--hero-3)] p-6 sm:p-8">
+          <HeroSheen />
           <div className="halftone pointer-events-none absolute -right-8 -top-8 h-44 w-44 text-navy-400/25 [mask-image:radial-gradient(circle,black,transparent_70%)]" />
           <div className="relative flex w-full flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-8">
-            <WavyRing value={goalPct} size={176} track="rgba(238,241,251,0.16)">
+            <WavyRing value={goalPct} size={176} track="var(--hero-track)">
               <div className="num text-[44px] font-extrabold leading-none text-white">{goalPct}<span className="text-xl">%</span></div>
               <div className="mt-1 text-[11px] font-semibold text-navy-200">of today&apos;s goal</div>
             </WavyRing>
@@ -110,7 +116,7 @@ function Dashboard() {
                   <span>Overall accuracy</span>
                   <span className="num">{stats.correct}/{stats.attempted} correct</span>
                 </div>
-                <WavyProgress value={stats.attempted ? stats.accuracy : 0} color="#EEF1FB" track="rgba(238,241,251,0.18)" />
+                <WavyProgress value={stats.attempted ? stats.accuracy : 0} color="var(--hero-wave)" track="var(--hero-track)" />
               </div>
             </div>
           </div>
@@ -157,7 +163,7 @@ function Dashboard() {
                 <p className="mt-1 font-semibold text-white">Full mock · from past papers</p>
                 <p className="mt-0.5 text-xs text-muted">Timed like the real exam, with a full breakdown after.</p>
               </div>
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-inf text-white transition-transform group-hover:translate-x-0.5"><ArrowRight size={18} /></span>
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-inf text-onfill transition-transform group-hover:translate-x-0.5"><ArrowRight size={18} /></span>
             </div>
           </Link>
         </div>

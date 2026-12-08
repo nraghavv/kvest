@@ -49,7 +49,7 @@ export default function AdminOverviewPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Gauge className="h-4 w-4 text-navy-300" /> Last 30 days</CardTitle>
             <span className="flex items-center gap-3 text-xs text-muted">
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#26305C]" /> Active students</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[var(--chart-track)]" /> Active students</span>
               <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-navy-400" /> Sign-ups</span>
             </span>
           </CardHeader>
@@ -67,7 +67,7 @@ export default function AdminOverviewPage() {
                 {o.recent_students.map((s) => (
                   <li key={s.id}>
                     <Link href={`/admin/student/?id=${s.id}`} className="flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-ink-800">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-navy text-xs font-bold text-white">{(s.name || "?").charAt(0).toUpperCase()}</span>
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-navy text-xs font-bold text-navy-100">{(s.name || "?").charAt(0).toUpperCase()}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm text-white">{s.name}</span>
                         <span className="block truncate text-xs text-muted">{loginOf(s)} · {s.exam ? examLabel(s.exam as never) : "No exam set"}</span>
